@@ -30,3 +30,13 @@ report/*.out
 report/*.bbl
 report/*.blg
 report/*.synctex.gz
+
+logs/*
+!logs/.gitkeep
+*.out
+
+kaggle.json
+team*.conf
+README-team*.md
+*.egg-info/
+.pytest_cache/

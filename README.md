@@ -18,36 +18,63 @@ Primary dataset: [AzSL Dataset](https://www.kaggle.com/datasets/aykhannazimzada/
 
 ### Download
 
-The data is not stored in this repository. Using the [Kaggle API](https://github.com/Kaggle/kaggle-api):
+The data is not stored in this repository. It is downloaded with the
+[Kaggle API](https://github.com/Kaggle/kaggle-api), which needs a Kaggle API token
+(`~/.kaggle/kaggle.json` or the `KAGGLE_API_TOKEN` environment variable):
 
 ```bash
-pip install kaggle
 kaggle datasets download -d aykhannazimzada/azsl-dataset -p data/raw --unzip
 ```
+
+## Setup
+
+Python 3.11 or newer. PyTorch is installed from the CUDA 12.8 index, which matches the course GPU server.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements-torch.txt
+pip install -r requirements.txt
+```
+
+On the course GPU server the team virtual environment is already active in the JupyterLab terminal,
+so only the two `pip install` commands are needed (once per team).
+
+## Running on the GPU server
+
+GPU work runs only as Slurm jobs, never inside the notebook. Submit from the repository root:
+
+```bash
+sbatch slurm/debug.sh <script.py> [args]
+sbatch slurm/run.sh <script.py> [args]
+squeue --me
+tail -f logs/<job-name>-<job-id>.out
+```
+
+| Script | Slice | Time limit | Use |
+|---|---|---|---|
+| `slurm/debug.sh` | `1g.20gb` (debug) | 20 min | smoke tests, environment checks |
+| `slurm/run.sh` | `2g.20gb` (fast) | 4 h, max 8 h | training and evaluation |
+
+See [docs/server.md](docs/server.md) for the team workflow, limits and etiquette.
 
 ## Repository structure
 
 ```
 Avaaz/
-├── src/              source code (data, models, training, evaluation)
+├── src/avaaz/        Python package (data, models, training, evaluation)
 ├── scripts/          entry points and helper scripts
+├── slurm/            Slurm job scripts for the GPU server
 ├── notebooks/        exploration and prototyping
 ├── tests/            unit tests
 ├── data/
 │   ├── raw/          downloaded dataset (git-ignored)
 │   └── processed/    preprocessed data (git-ignored)
-├── runs/             tracked experiment runs (configs, metrics, logs)
+├── runs/             tracked experiment runs (configs, metrics)
+├── logs/             Slurm job logs (git-ignored)
 ├── report/           IEEE paper (LaTeX source, figures, report.pdf)
 ├── presentation/     slides (presentation.pdf)
 └── docs/             project notes, idea and research memo
-```
-
-## Setup
-
-```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
 ```
 
 ## Team
