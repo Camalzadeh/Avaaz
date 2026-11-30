@@ -3,11 +3,14 @@
 **Azerbaijani Sign Language (AzSL) recognition with deep learning.**
 
 Avaaz is the capstone project for the Deep Learning course (DLE-AI-202) at AI Academy.
-The goal is to train models that recognise the AzSL fingerspelling alphabet from images and short videos.
+We train models that recognise the AzSL fingerspelling alphabet and study how well models trained on
+isolated letters transfer to fluent fingerspelling by native signers. See [docs/plan.md](docs/plan.md).
 
-## Dataset
+## Datasets
 
-Primary dataset: [AzSL Dataset](https://www.kaggle.com/datasets/aykhannazimzada/azsl-dataset) (Kaggle, Aykhan Nazimzada, 2022)
+### Training: AzSL Dataset
+
+[AzSL Dataset](https://www.kaggle.com/datasets/aykhannazimzada/azsl-dataset) (Kaggle, Aykhan Nazimzada, 2022)
 
 | | |
 |---|---|
@@ -25,6 +28,15 @@ The data is not stored in this repository. It is downloaded with the
 ```bash
 kaggle datasets download -d aykhannazimzada/azsl-dataset -p data/raw --unzip
 ```
+
+### Out-of-domain test: AzSLD Sentences
+
+[AzSLD](https://doi.org/10.5281/zenodo.14222948) (Alishzade & Hasanov, CC BY 4.0). We use only the 55 sentences
+that contain fingerspelled words; every letter is annotated with its frame range, so letter clips can be cut
+from fluent signing by native signers.
+
+> N. Alishzade and J. Hasanov, "AzSLD: Azerbaijani sign language dataset for fingerspelling, word, and sentence
+> translation with baseline software," *Data in Brief*, vol. 58, 111230, 2025, doi: 10.1016/j.dib.2024.111230.
 
 ## Setup
 
@@ -79,6 +91,10 @@ Avaaz/
 
 ## Team
 
-| Member | Module |
-|---|---|
-| Jamalov, Humbat | |
+| Member | GitHub | Module |
+|---|---|---|
+| Jamalov, Humbat | [@Camalzadeh](https://github.com/Camalzadeh) | |
+| Ibrahimova, Nezrin | [@nezrinibrahimova](https://github.com/nezrinibrahimova) | |
+| Qurbanova, Sevda | [@qurbanovasevda](https://github.com/qurbanovasevda) | |
+| Rzazada, Dilara | [@Dilara898](https://github.com/Dilara898) | |
+| Shukurov, Elshan | [@elsensukurov145](https://github.com/elsensukurov145) | |

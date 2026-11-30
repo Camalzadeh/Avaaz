@@ -26,6 +26,23 @@ kaggle datasets download -d aykhannazimzada/azsl-dataset -p data/raw --unzip
 Dataset extraction and other heavy preprocessing should also run as a job, because the
 notebook kernel is killed above 6 GB of RAM.
 
+## Daily workflow
+
+```bash
+cd /data/teams/team11/Avaaz
+git pull
+sbatch slurm/run.sh <script.py> [args]
+squeue --me
+```
+
+Code is written locally and reaches the server only through GitHub. Results that matter
+(metrics, configs, figures) are copied into `runs/` and pushed, because the server is not backed up
+and closes after the course.
+
+The server is reachable only through the team VPN, so it cannot host the demo; the demo runs on
+GitHub Pages. The VPN config and the JupyterLab token stay with the team and are never added to
+GitHub, including Actions secrets.
+
 ## Limits (whole team together)
 
 | | |
