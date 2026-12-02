@@ -13,3 +13,5 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
+markers = ["data: checks real pipeline outputs; skipped when the output file is missing (run with -m data)"]

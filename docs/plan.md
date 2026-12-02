@@ -71,7 +71,7 @@ Owners are listed in the README.
 
 ## Rules
 
-- Branch `<name>/<short-description>`, open a PR, get at least one review; the author merges.
+- `main` is protected: no direct pushes, for anyone. Branch `<name>/<NN>-<short-description>`, open a PR, get **1 approval** from another member and resolve all comments; the author merges. New commits after approval dismiss the approvals.
 - One fast-slice GPU job at a time for the team; announce it in the team chat first. Long runs must resume from checkpoints.
 - Tune on validation only. The test sets are evaluated once, on 15 Dec.
 - Everyone commits from their own account.
