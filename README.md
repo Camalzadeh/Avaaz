@@ -97,4 +97,4 @@ Avaaz/
 | Ibrahimova, Nezrin | [@nezrinibrahimova](https://github.com/nezrinibrahimova) | |
 | Qurbanova, Sevda | [@qurbanovasevda](https://github.com/qurbanovasevda) | |
 | Rzazada, Dilara | [@Dilara898](https://github.com/Dilara898) | |
-| Shukurov, Elshan | [@elsensukurov145](https://github.com/elsensukurov145) | |
+| Shukurov, Elshan | [@elsensukurov](https://github.com/elsensukurov) | |
