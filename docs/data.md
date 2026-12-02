@@ -8,6 +8,41 @@ All paths are relative to the repository root. CSV files are UTF-8 with a header
 Letters are always stored as the Azerbaijani letter (`Ç`, never a transliteration), and labels as integers from
 [`src/avaaz/labels.py`](../src/avaaz/labels.py).
 
+## Every task delivers a script and a test
+
+| Part | Where | Rule |
+|---|---|---|
+| Script | `scripts/<NN>_<name>.py` | runs the whole task with one command, e.g. `python scripts/03_split.py`; paths and seed as arguments with the defaults below |
+| Code | `src/avaaz/...` | functions the script calls, so other tasks can reuse them |
+| Test | `tests/test_<NN>_<name>.py` | checks that the output is what this document expects |
+
+Two kinds of test go in each test file:
+
+- **Unit tests** run on a tiny input made inside the test (a few rows, a fake image, a random array). They need no
+  dataset and run in CI on every push.
+- **Output checks** read the real output file and check it against this contract. They are marked
+  `@pytest.mark.data` and are skipped when the file does not exist, so they run on the server after the pipeline:
+  `pytest -m data`.
+
+| # | Script | Output | The test checks |
+|---|---|---|---|
+| 1 | `01_manifest.py` | `data/processed/manifest.csv` | 10,948 + 2,544 Kaggle rows; 32 letters; ids unique; `label` matches `letter`; videos have `n_frames > 1` and `fps > 0` |
+| 2 | `02_near_dups.py` | `data/processed/near_dups.csv` | every manifest id appears once; two copies of one image get the same group; two different images do not |
+| 3 | `03_split.py` | `data/splits/*.csv` | every id in exactly one split; no `group_id` in two splits; ratios 70/15/15 ± 2 % per letter; same seed gives the same file |
+| 4 | `04_azsld_letters.py` | `data/processed/azsld_letters.csv` | only the 55 fingerspelling sentences; letters are in `LETTERS`; `start ≤ end < framesCount`; no digits or `.`; ids unique |
+| 5 | `05_data_card.py` | `docs/data_card.md`, `report/figures/data_*.png` | files exist; class counts in the card equal the counts in the split files |
+| 6 | `06_landmarks.py --limit 100` | `data/landmarks/**.npz` | shapes `(T, 2, 21, 3)` and `(T, 2)`; `T = 1` for images; absent hands are all zeros; normalization puts the wrist at the origin |
+| 7 | `07_landmarks_all.py` (Slurm) | all `.npz`, `landmark_report.csv` | one file per kept sample; report covers every sample; dropped samples have a reason; interpolation fills a gap between two known frames linearly |
+| 8 | `08_azsld_sequences.py` | `data/splits/azsld.csv` | every clip slice is inside its recording; no sentence in two splits; letters with ≥ 10 clips have ≥ 3 test clips |
+| 9 | `09` via `train.py --config configs/static_mlp.yaml` | `runs/static_mlp*/` | forward gives `(B, 32)`; the model reaches ~100 % train accuracy on 100 samples (overfit check) |
+| 10 | `train.py --config configs/landmark_gru.yaml` | `runs/landmark_gru*/` | forward with padding and mask gives `(B, 32)`; padded frames do not change the output; overfit check |
+| 11 | `train.py --config configs/rgb_cnn.yaml` | `runs/rgb_cnn*/` | image and video batches give `(B, 32)`; resize keeps the aspect ratio with padding; no horizontal flip; overfit check |
+| 12 | `train.py --config configs/rgb_resnet18.yaml` | `runs/rgb_resnet18*/` | pretrained weights load; one step on the debug slice runs; optimizer is created once |
+| 13 | `train.py` | `runs/<name>/` | a run folder has all files listed under Runs; the same seed gives the same loss on a tiny run; class weights sum as expected |
+| 14 | `eval.py --run runs/<name>` | `metrics.json` | on a hand-made `preds.csv` the accuracy, macro-F1, per-class and ECE equal values computed by hand |
+| 15 | `slurm/*.sh`, `.github/workflows/ci.yml` | CI | CI runs `pytest -m "not data"` and passes |
+| 16 | `scripts/run_all.sh` | first results table | runs 1 → 14 in order and `pytest -m data` passes at the end |
+
 ## Labels
 
 | | |
