@@ -1,4 +1,7 @@
 import argparse
+import re
+import zipfile
+from collections import Counter
 from pathlib import Path
 
 import pandas as pd
@@ -29,10 +32,17 @@ def main():
         args.output.parent.mkdir(parents=True, exist_ok=True)
         table.to_csv(args.output, index=False, encoding="utf-8")
         pd.DataFrame(errors, columns=["key", "reason"]).to_csv(args.dropped, index=False, encoding="utf-8")
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
         parser.exit(2, f"Error: {exc}\n")
 
     print(f"Skipped tags: {len(errors)} (listed in {args.dropped})")
+    for reason, count in Counter(
+        re.sub(r"\d+", "#", reason) for _, reason in errors
+    ).most_common():
+        print(f"  {reason}: {count}")
+
+    cam2 = int(table.groupby("recording_id")["cam"].first().eq("Cam2").sum())
+    print(f"Recordings using the Cam2 fallback: {cam2} (data.md expects 105)")
     print(f"Letter table created: {args.output}")
     print(f"Sentences: {table['sentence'].nunique()}, recordings: {table['recording_id'].nunique()}, "
           f"clips: {len(table)}")

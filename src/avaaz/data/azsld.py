@@ -93,10 +93,19 @@ def align_tags(tags, expected):
 
 
 def _read_sentence_list(archive):
-    name = next(n for n in archive.namelist() if n.endswith("sentence_list.csv"))
-    return pd.read_csv(
-        io.BytesIO(archive.read(name)), encoding="utf-8-sig", dtype=str, sep=None, engine="python"
+    name = next(
+        (n for n in archive.namelist() if n.endswith("sentence_list.csv")),
+        None,
     )
+    if name is None:
+        raise ValueError("sentence_list.csv not found in the archive")
+
+    text = archive.read(name).decode("utf-8-sig")
+    header = text.splitlines()[0] if text.strip() else ""
+    # Pick the delimiter that occurs most in the header; csv.Sniffer can be fooled by free text.
+    sep = max((",", ";", "\t"), key=header.count)
+
+    return pd.read_csv(io.StringIO(text), dtype=str, sep=sep)
 
 
 def _read_json(archive, member):
