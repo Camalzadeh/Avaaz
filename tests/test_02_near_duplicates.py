@@ -17,7 +17,7 @@ def sample_image(seed):
     return Image.frombytes("L", (96, 96), random_source.randbytes(96 * 96))
 
 
-def run_script(tmp_path, rows, *, threshold=6):
+def run_script(tmp_path, rows, *, threshold=6, frame_blocks=20):
     manifest = tmp_path / "manifest.csv"
     with manifest.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
@@ -30,6 +30,7 @@ def run_script(tmp_path, rows, *, threshold=6):
             sys.executable, str(SCRIPT), "--manifest", str(manifest),
             "--kaggle", str(tmp_path), "--zenodo", str(tmp_path / "frames.zip"),
             "--output", str(output), "--threshold", str(threshold),
+            "--frame-blocks", str(frame_blocks),
         ],
         capture_output=True,
         text=True,
@@ -60,17 +61,35 @@ def test_resized_copy_shares_group_but_distinct_image_and_video_are_singletons(t
     assert groups == {"a": "a", "b": "a", "c": "c", "video": "video"}
 
 
-def test_adjacent_dynamic_zip_frames_group_even_when_their_hashes_differ(tmp_path):
+def test_dynamic_zip_frames_are_grouped_in_contiguous_blocks(tmp_path):
+    numbers = (10, 18, 25, 40, 47, 90)
     with ZipFile(tmp_path / "frames.zip", "w") as archive:
-        for number in (10, 11, 20):
+        for number in numbers:
             with BytesIO() as stream:
                 sample_image(number).save(stream, format="PNG")
                 archive.writestr(f"D/D_{number}.png", stream.getvalue())
 
     groups = run_script(tmp_path, [
-        ("frame-10", "azslfs", "D/D_10.png", "image", "D"),
-        ("frame-11", "azslfs", "D/D_11.png", "image", "D"),
-        ("frame-20", "azslfs", "D/D_20.png", "image", "D"),
-    ], threshold=0)
+        (f"frame-{number}", "azslfs", f"D/D_{number}.png", "image", "D") for number in numbers
+    ], threshold=0, frame_blocks=3)
 
-    assert groups == {"frame-10": "frame-10", "frame-11": "frame-10", "frame-20": "frame-20"}
+    assert groups == {
+        "frame-10": "frame-10", "frame-18": "frame-10",
+        "frame-25": "frame-25", "frame-40": "frame-25",
+        "frame-47": "frame-47", "frame-90": "frame-47",
+    }
+
+
+def test_static_zip_frames_are_not_block_grouped(tmp_path):
+    with ZipFile(tmp_path / "frames.zip", "w") as archive:
+        for number in (1, 2):
+            with BytesIO() as stream:
+                sample_image(number).save(stream, format="PNG")
+                archive.writestr(f"A/A_{number}.png", stream.getvalue())
+
+    groups = run_script(tmp_path, [
+        ("a-1", "azslfs", "A/A_1.png", "image", "A"),
+        ("a-2", "azslfs", "A/A_2.png", "image", "A"),
+    ], threshold=0, frame_blocks=1)
+
+    assert groups == {"a-1": "a-1", "a-2": "a-2"}

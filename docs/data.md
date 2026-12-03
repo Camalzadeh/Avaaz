@@ -125,7 +125,7 @@ OpenCV's frame count can be an estimate for some MP4 files. Task 7 handles furth
 | `sample_id` | str, every manifest row appears once |
 | `group_id` | str; samples in the same group are near-duplicates, a singleton is its own group |
 
-For AzSLD Fingerspelling dynamic frames, consecutive frames of one video must land in one group.
+For AzSLD Fingerspelling dynamic letters the zip has frame numbers but no video id, and frames are sampled every ~6–9 numbers, so gaps do not show video boundaries. Each letter's frames are sorted by number and cut into 20 contiguous blocks (`--frame-blocks`); one block is one group, so neighbouring frames never land in different splits.
 
 ### 3. Splits: `data/splits/kaggle.csv`, `data/splits/azslfs.csv`, `data/splits/azsld.csv`
 
