@@ -1,0 +1,23 @@
+seed: 0
+
+data:
+  source: kaggle
+  split_file: data/splits/kaggle.csv
+  landmarks_dir: data/landmarks/kaggle
+  static_only: true
+
+model:
+  name: static_mlp
+  input_shape: [1, 2, 21, 3]
+  hidden_dims: [256, 128]
+  num_classes: 32
+  dropout: 0.2
+
+train:
+  optimizer: Adam
+  learning_rate: 0.001
+  batch_size: 64
+  epochs: 100
+  weight_decay: 0.0001
+  label_smoothing: 0.1
+  early_stopping_patience: 15
