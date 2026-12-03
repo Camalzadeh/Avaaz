@@ -1,0 +1,25 @@
+seed: 0
+
+data:
+  manifest: data/processed/manifest.csv
+  split_files:
+    kaggle: data/splits/kaggle.csv
+    azslfs: data/splits/azslfs.csv
+  kaggle_root: data/raw/AzSL Dataset
+  azslfs_zip: data/raw/AzSLD/AzSLD_Fingerspelling.zip
+  image_size: 224
+  frames_per_video: 8
+  augment: true
+
+model:
+  name: rgb_resnet18
+  pretrained: true
+
+train:
+  optimizer: Adam
+  learning_rate: 0.0001
+  batch_size: 8
+  epochs: 30
+  weight_decay: 0.0001
+  label_smoothing: 0.1
+  early_stopping_patience: 8
