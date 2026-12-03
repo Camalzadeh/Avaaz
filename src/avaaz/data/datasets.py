@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import zipfile
 from pathlib import Path
 
@@ -40,6 +41,30 @@ def preprocess_rgb(image, image_size=DEFAULT_IMAGE_SIZE):
     rgb = cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
     rgb = (rgb - np.asarray(IMAGENET_MEAN, dtype=np.float32)) / np.asarray(IMAGENET_STD, dtype=np.float32)
     return torch.from_numpy(np.ascontiguousarray(rgb.transpose(2, 0, 1)))
+
+
+def _augment_rgb_clip(frames):
+    """Apply the same crop, rotation and brightness to every frame in a clip."""
+    scale = random.uniform(0.9, 1.0)
+    x_offset = random.random()
+    y_offset = random.random()
+    angle = random.uniform(-10.0, 10.0)
+    brightness = random.uniform(0.85, 1.15)
+
+    augmented = []
+    for frame in frames:
+        height, width = frame.shape[:2]
+        crop_height = max(1, round(height * scale))
+        crop_width = max(1, round(width * scale))
+        top = round((height - crop_height) * y_offset)
+        left = round((width - crop_width) * x_offset)
+        crop = frame[top : top + crop_height, left : left + crop_width]
+        center = ((crop_width - 1) / 2, (crop_height - 1) / 2)
+        matrix = cv2.getRotationMatrix2D(center, angle, 1.0)
+        rotated = cv2.warpAffine(crop, matrix, (crop_width, crop_height))
+        adjusted = np.clip(rotated.astype(np.float32) * brightness, 0, 255)
+        augmented.append(adjusted.astype(np.uint8))
+    return augmented
 
 
 def _decode_image(contents):
@@ -114,6 +139,7 @@ class ImageDataset(Dataset):
     ``{"kaggle": "data/splits/kaggle.csv", "azslfs": "data/splits/azslfs.csv"}``.
     Kaggle paths are relative to ``kaggle_root``. AzSLD paths are ZIP members;
     paths written as ``archive.zip::member/path.jpg`` are also accepted.
+    Set ``augment=True`` to apply clip-consistent augmentation on the train split.
     """
 
     def __init__(
@@ -126,6 +152,7 @@ class ImageDataset(Dataset):
         split="train",
         frames_per_video=DEFAULT_VIDEO_FRAMES,
         image_size=DEFAULT_IMAGE_SIZE,
+        augment=False,
     ):
         if split not in {"train", "val", "test"}:
             raise ValueError("split must be 'train', 'val', or 'test'")
@@ -178,6 +205,7 @@ class ImageDataset(Dataset):
         self.azslfs_zip = Path(azslfs_zip) if azslfs_zip is not None else None
         self.frames_per_video = frames_per_video
         self.image_size = image_size
+        self.augment = augment and split == "train"
 
     def __len__(self):
         return len(self.rows)
@@ -188,6 +216,8 @@ class ImageDataset(Dataset):
         if row["media"] == "video":
             video_path = self._kaggle_path(path)
             frames = _read_video_frames(video_path, self.frames_per_video)
+            if self.augment:
+                frames = _augment_rgb_clip(frames)
             x = torch.stack([preprocess_rgb(frame, self.image_size) for frame in frames])
             mask = torch.ones(self.frames_per_video, dtype=torch.bool)
             return {
@@ -201,7 +231,10 @@ class ImageDataset(Dataset):
             contents = _read_zip_member(path, self.azslfs_zip)
         else:
             contents = self._kaggle_path(path).read_bytes()
-        x = preprocess_rgb(_decode_image(contents), self.image_size)
+        frames = [_decode_image(contents)]
+        if self.augment:
+            frames = _augment_rgb_clip(frames)
+        x = preprocess_rgb(frames[0], self.image_size)
         return {"x": x, "label": int(row["label"]), "sample_id": str(row["sample_id"])}
 
     def _kaggle_path(self, path):

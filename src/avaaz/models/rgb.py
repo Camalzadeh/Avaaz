@@ -6,33 +6,12 @@ from torch import nn
 from avaaz.labels import NUM_CLASSES
 
 
-class SmallCNN(nn.Module):
-    """Classify images or videos by averaging the logits of their valid frames."""
+class _FrameClassifier(nn.Module):
+    """Average logits over the valid frames of an image or video batch."""
 
-    def __init__(self, *, num_classes=NUM_CLASSES, dropout=0.2):
+    def __init__(self, frame_model, num_classes):
         super().__init__()
-        if not isinstance(num_classes, int) or num_classes < 1:
-            raise ValueError("num_classes must be a positive integer")
-        if not isinstance(dropout, (int, float)) or not 0 <= dropout < 1:
-            raise ValueError("dropout must be in the range [0, 1)")
-
-        self.frame_model = nn.Sequential(
-            nn.Conv2d(3, 16, kernel_size=3, stride=2, padding=1, bias=False),
-            nn.BatchNorm2d(16),
-            nn.ReLU(inplace=True),
-            nn.Conv2d(16, 32, kernel_size=3, stride=2, padding=1, bias=False),
-            nn.BatchNorm2d(32),
-            nn.ReLU(inplace=True),
-            nn.Conv2d(32, 64, kernel_size=3, stride=2, padding=1, bias=False),
-            nn.BatchNorm2d(64),
-            nn.ReLU(inplace=True),
-            nn.AdaptiveAvgPool2d(1),
-            nn.Flatten(),
-            nn.Linear(64, 128),
-            nn.ReLU(inplace=True),
-            nn.Dropout(p=dropout),
-            nn.Linear(128, num_classes),
-        )
+        self.frame_model = frame_model
         self.num_classes = num_classes
 
     def forward(self, x, mask=None):
@@ -62,3 +41,44 @@ class SmallCNN(nn.Module):
             0, frame_indices[:, 0], frame_logits
         )
         return pooled / mask.sum(dim=1, keepdim=True).to(dtype=frame_logits.dtype)
+
+
+class SmallCNN(_FrameClassifier):
+    """Small CNN backbone for the RGB baseline."""
+
+    def __init__(self, *, num_classes=NUM_CLASSES, dropout=0.2):
+        if not isinstance(num_classes, int) or num_classes < 1:
+            raise ValueError("num_classes must be a positive integer")
+        if not isinstance(dropout, (int, float)) or not 0 <= dropout < 1:
+            raise ValueError("dropout must be in the range [0, 1)")
+
+        frame_model = nn.Sequential(
+            nn.Conv2d(3, 16, kernel_size=3, stride=2, padding=1, bias=False),
+            nn.BatchNorm2d(16),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(16, 32, kernel_size=3, stride=2, padding=1, bias=False),
+            nn.BatchNorm2d(32),
+            nn.ReLU(inplace=True),
+            nn.Conv2d(32, 64, kernel_size=3, stride=2, padding=1, bias=False),
+            nn.BatchNorm2d(64),
+            nn.ReLU(inplace=True),
+            nn.AdaptiveAvgPool2d(1),
+            nn.Flatten(),
+            nn.Linear(64, 128),
+            nn.ReLU(inplace=True),
+            nn.Dropout(p=dropout),
+            nn.Linear(128, num_classes),
+        )
+        super().__init__(frame_model, num_classes)
+
+
+class RGBResNet18(_FrameClassifier):
+    """Fine-tune an ImageNet ResNet18 for Avaaz's 32 classes."""
+
+    def __init__(self, *, pretrained=True):
+        from torchvision.models import ResNet18_Weights, resnet18
+
+        weights = ResNet18_Weights.DEFAULT if pretrained else None
+        backbone = resnet18(weights=weights)
+        backbone.fc = nn.Linear(backbone.fc.in_features, NUM_CLASSES)
+        super().__init__(backbone, NUM_CLASSES)
