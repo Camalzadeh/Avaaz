@@ -1,220 +1,142 @@
 import re
 import zipfile
-import unicodedata
-from pathlib import Path
+import zlib
+from dataclasses import astuple, dataclass, fields
+from pathlib import Path, PurePosixPath
 
 import cv2
-import numpy as np
 import pandas as pd
 
-from avaaz.labels import LETTERS, LABEL_ID, DYNAMIC
+from avaaz.constants import IMAGE_EXTS, VIDEO_EXTS, Media, Source
+from avaaz.data.media import image_metadata, video_metadata
+from avaaz.labels import LABEL_ID, fix_letter, kind
 
 
-COLUMNS = [
-    "sample_id",
-    "source",
-    "path",
-    "letter",
-    "label",
-    "kind",
-    "media",
-    "width",
-    "height",
-    "n_frames",
-    "fps",
-]
+@dataclass(frozen=True)
+class ManifestRow:
+    sample_id: str
+    source: str
+    path: str
+    letter: str
+    label: int
+    kind: str
+    media: str
+    width: int
+    height: int
+    n_frames: int
+    fps: float | None
 
 
-def fix_letter(name):
-    name = unicodedata.normalize("NFC", name)
-
-    if name in LETTERS:
-        return name
-
-    try:
-        fixed = name.encode("cp437").decode("utf-8")
-        fixed = unicodedata.normalize("NFC", fixed)
-
-        if fixed in LETTERS:
-            return fixed
-
-    except (UnicodeEncodeError, UnicodeDecodeError):
-        pass
-
-    raise ValueError(f"Unknown letter: {name}")
+COLUMNS = [field.name for field in fields(ManifestRow)]
 
 
-def image_metadata(image_bytes):
-    array = np.frombuffer(image_bytes, dtype=np.uint8)
-    image = cv2.imdecode(array, cv2.IMREAD_COLOR)
-
-    if image is None:
-        raise ValueError("Cannot decode image")
-
-    height, width = image.shape[:2]
-
-    return width, height, 1, None
+def file_number(path):
+    match = re.search(r"([0-9]+)$", path.stem)
+    if match is None:
+        raise ValueError(f"Invalid filename: {path.name}")
+    return int(match.group(1))
 
 
-def video_metadata(path):
-    capture = cv2.VideoCapture(str(path))
-
-    try:
-        if not capture.isOpened():
-            raise ValueError(f"Cannot open video: {path}")
-
-        width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
-        height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
-        fps = float(capture.get(cv2.CAP_PROP_FPS))
-
-        if width <= 0 or height <= 0 or frames <= 1 or fps <= 0:
-            raise ValueError(f"Invalid video metadata: {path}")
-
-        return width, height, frames, fps
-
-    finally:
-        capture.release()
+def zip_letter(path):
+    for folder in reversed(path.parts[:-1]):
+        try:
+            return fix_letter(folder)
+        except ValueError:
+            continue
+    raise ValueError("Cannot identify letter from archive folders")
 
 
 def make_row(source, number, path, letter, media, metadata):
     label = LABEL_ID[letter]
-    width, height, frames, fps = metadata
-
-    return {
-        "sample_id": f"{source}-{label:02d}-{number}",
-        "source": source,
-        "path": path,
-        "letter": letter,
-        "label": label,
-        "kind": "dynamic" if letter in DYNAMIC else "static",
-        "media": media,
-        "width": width,
-        "height": height,
-        "n_frames": frames,
-        "fps": fps,
-    }
+    return ManifestRow(
+        sample_id=f"{source.value}-{label:02d}-{number}",
+        source=source.value,
+        path=path,
+        letter=letter,
+        label=label,
+        kind=kind(letter),
+        media=media.value,
+        width=metadata.width,
+        height=metadata.height,
+        n_frames=metadata.n_frames,
+        fps=metadata.fps,
+    )
 
 
-def scan_kaggle(dataset_dir, repo_root):
+def scan_kaggle(dataset_dir, errors):
     dataset_dir = Path(dataset_dir)
-    repo_root = Path(repo_root)
     rows = []
 
     for folder in sorted(dataset_dir.iterdir()):
         if not folder.is_dir():
             continue
 
-        letter = fix_letter(folder.name)
-
         for path in sorted(folder.iterdir()):
-            if not path.is_file():
-                continue
-
             extension = path.suffix.lower()
-
-            if extension not in {".jpg", ".jpeg", ".mp4"}:
+            if extension not in IMAGE_EXTS | VIDEO_EXTS or not path.is_file():
                 continue
 
-            match = re.search(r"(\d+)$", path.stem)
+            relative_path = path.relative_to(dataset_dir).as_posix()
+            try:
+                letter = fix_letter(folder.name)
+                number = file_number(path)
+                if extension in VIDEO_EXTS:
+                    media = Media.VIDEO
+                    metadata = video_metadata(path)
+                else:
+                    media = Media.IMAGE
+                    metadata = image_metadata(path.read_bytes())
+            except (OSError, ValueError, cv2.error) as exc:
+                errors.append((relative_path, str(exc)))
+                continue
 
-            if match is None:
-                raise ValueError(f"Invalid filename: {path.name}")
-
-            number = int(match.group(1))
-
-            if extension == ".mp4":
-                media = "video"
-                metadata = video_metadata(path)
-            else:
-                media = "image"
-                metadata = image_metadata(path.read_bytes())
-
-            rows.append(
-                make_row(
-                    "kaggle",
-                    number,
-                    path.relative_to(repo_root).as_posix(),
-                    letter,
-                    media,
-                    metadata,
-                )
-            )
+            rows.append(make_row(Source.KAGGLE, number, relative_path, letter, media, metadata))
 
     return rows
 
 
-def scan_zenodo(zip_path, repo_root):
-    zip_path = Path(zip_path)
-    repo_root = Path(repo_root)
-
+def scan_zenodo(zip_path, errors):
     rows = []
-    counters = {}
 
     with zipfile.ZipFile(zip_path) as archive:
-        for member in sorted(archive.namelist()):
-            path = Path(member)
-
-            if path.suffix.lower() not in {".jpg", ".jpeg"}:
+        for entry in archive.infolist():
+            member = entry.filename
+            path = PurePosixPath(member)
+            if entry.is_dir() or path.suffix.lower() not in IMAGE_EXTS:
+                continue
+            if "__MACOSX" in path.parts or path.name.startswith("."):
                 continue
 
-            if "__MACOSX" in path.parts:
+            try:
+                letter = zip_letter(path)
+                number = file_number(path)
+                metadata = image_metadata(archive.read(entry))
+            except (OSError, ValueError, RuntimeError, zipfile.BadZipFile, zlib.error, cv2.error) as exc:
+                errors.append((member, str(exc)))
                 continue
 
-            if path.name.startswith("."):
-                continue
-
-            letter = None
-
-            for part in reversed(path.parts[:-1]):
-                try:
-                    letter = fix_letter(part)
-                    break
-                except ValueError:
-                    continue
-
-            if letter is None:
-                raise ValueError(f"Cannot identify letter: {member}")
-
-            counters[letter] = counters.get(letter, 0) + 1
-
-            metadata = image_metadata(archive.read(member))
-
-            relative_zip = zip_path.relative_to(repo_root).as_posix()
-
-            rows.append(
-                make_row(
-                    "azslfs",
-                    counters[letter],
-                    f"{relative_zip}::{member}",
-                    letter,
-                    "image",
-                    metadata,
-                )
-            )
+            rows.append(make_row(Source.AZSLFS, number, member, letter, Media.IMAGE, metadata))
 
     return rows
 
 
-def build_manifest(kaggle_dir, zenodo_zip, output, repo_root):
-    rows = scan_kaggle(kaggle_dir, repo_root)
-    rows.extend(scan_zenodo(zenodo_zip, repo_root))
+def build_manifest(kaggle_dir, zenodo_zip, output, *, errors=None):
+    """Write the manifest and optionally collect skipped (path, reason) pairs."""
+    if errors is None:
+        errors = []
 
-    manifest = pd.DataFrame(rows, columns=COLUMNS)
+    rows = scan_kaggle(kaggle_dir, errors)
+    rows.extend(scan_zenodo(zenodo_zip, errors))
+    if not rows:
+        raise ValueError("No readable samples found")
 
-    if manifest.empty:
-        raise ValueError("No samples found")
-
+    rows.sort(key=lambda row: (row.source, row.label, int(row.sample_id.rsplit("-", 1)[1])))
+    manifest = pd.DataFrame([astuple(row) for row in rows], columns=COLUMNS)
     if manifest["sample_id"].duplicated().any():
         raise ValueError("Duplicate sample IDs detected")
 
-    manifest = manifest.sort_values(
-        ["source", "label", "sample_id"]
-    ).reset_index(drop=True)
-
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
-
     manifest.to_csv(output, index=False, encoding="utf-8")
 
     return manifest

@@ -4,7 +4,7 @@ Every pipeline task reads and writes the files described here. If a task needs a
 change this document in the same PR and tell the people whose tasks read that file.
 Each task ships a test that checks its output against this contract.
 
-All paths are relative to the repository root. CSV files are UTF-8 with a header row.
+Paths are relative to the repository root unless a task defines a different base. CSV files are UTF-8 with a header row.
 Letters are always stored as the Azerbaijani letter (`Ç`, never a transliteration), and labels as integers from
 [`src/avaaz/labels.py`](../src/avaaz/labels.py).
 
@@ -84,13 +84,13 @@ Facts about the data (checked on 2026-12-03):
 
 ```
 kaggle-<label:02d>-<number>        kaggle-03-12                       file Ç12.mp4
-azslfs-<label:02d>-<number>        azslfs-24-7                        7th file of letter S
+azslfs-<label:02d>-<number>        azslfs-04-40234                    file D_40234.jpg
 azsld-<sentence>-<recording>       azsld-24-2022-05-31_15-58-30       one whole recording
 azsld-<sentence>-<recording>-<k>   azsld-24-2022-05-31_15-58-30-03    k-th letter clip of that recording
 ```
 
 The letter is encoded by the label, so ids stay ASCII. Spaces in recording names become `_`.
-AzSLD Fingerspelling members are sorted lexicographically by their ZIP member paths. Within each letter, image files receive sequential numbers starting from 1.
+AzSLD Fingerspelling IDs use the numeric suffix of the member filename, which preserves the original frame index.
 
 ## Task outputs
 
@@ -102,7 +102,7 @@ One row per Kaggle or AzSLD Fingerspelling file.
 |---|---|---|
 | `sample_id` | str | `kaggle-03-12` |
 | `source` | `kaggle` / `azslfs` | `kaggle` |
-| `path` | str, POSIX, relative to repo root | `data/raw/AzSL Dataset/├ç/Ç12.mp4` |
+| `path` | str, POSIX, relative to the source dataset | `├ç/Ç12.mp4` |
 | `letter` | str | `Ç` |
 | `label` | int | `3` |
 | `kind` | `static` / `dynamic` | `dynamic` |
@@ -111,7 +111,12 @@ One row per Kaggle or AzSLD Fingerspelling file.
 | `n_frames` | int, 1 for images | `59` |
 | `fps` | float, empty for images | `30.0` |
 
-AzSLD Fingerspelling files are read from inside the zip; `path` is then `<zip path>::<member>`.
+For Kaggle, join `path` to the directory passed as `--kaggle`. For AzSLD Fingerspelling, open
+`--zenodo` and read the ZIP member named by `path`. Both inputs can be outside the repo.
+
+Build the manifest on the Linux server because OpenCV on Windows can fail to open videos in folders
+with Azerbaijani letters. Unreadable samples are skipped and listed with their reasons in the CLI output.
+OpenCV's frame count can be an estimate for some MP4 files. Task 7 handles further cleaning.
 
 ### 2. Near-duplicates: `data/processed/near_dups.csv`
 

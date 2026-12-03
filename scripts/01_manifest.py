@@ -2,41 +2,42 @@ import argparse
 from pathlib import Path
 
 from avaaz.data.manifest import build_manifest
-
-ROOT = Path(__file__).resolve().parents[1]
+from avaaz.paths import PROCESSED, RAW
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Build the Avaaz dataset manifest"
+        description="Build the Avaaz dataset manifest on the Linux server. "
+        "OpenCV on Windows may fail to open video paths containing Azerbaijani letters."
     )
 
     parser.add_argument(
         "--kaggle",
         type=Path,
-        default=ROOT / "data/raw/AzSL Dataset",
+        default=RAW / "AzSL Dataset",
     )
 
     parser.add_argument(
         "--zenodo",
         type=Path,
-        default=ROOT / "data/raw/AzSLD/AzSLD_Fingerspelling.zip",
+        default=RAW / "AzSLD" / "AzSLD_Fingerspelling.zip",
     )
 
     parser.add_argument(
         "--output",
         type=Path,
-        default=ROOT / "data/processed/manifest.csv",
+        default=PROCESSED / "manifest.csv",
     )
 
     args = parser.parse_args()
 
-    manifest = build_manifest(
-        kaggle_dir=args.kaggle.resolve(),
-        zenodo_zip=args.zenodo.resolve(),
-        output=args.output.resolve(),
-        repo_root=ROOT,
-    )
+    errors = []
+    try:
+        manifest = build_manifest(args.kaggle, args.zenodo, args.output, errors=errors)
+    finally:
+        print(f"Skipped files: {len(errors)}")
+        for path, reason in errors:
+            print(f"  {path}: {reason}")
 
     print(f"Manifest created: {args.output}")
     print(f"Total samples: {len(manifest)}")
