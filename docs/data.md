@@ -16,13 +16,22 @@ Letters are always stored as the Azerbaijani letter (`Ç`, never a transliterati
 | Code | `src/avaaz/...` | functions the script calls, so other tasks can reuse them |
 | Test | `tests/test_<NN>_<name>.py` | checks that the output is what this document expects |
 
-Two kinds of test go in each test file:
+Three kinds of test:
 
-- **Unit tests** run on a tiny input made inside the test (a few rows, a fake image, a random array). They need no
-  dataset and run in CI on every push.
-- **Output checks** read the real output file and check it against this contract. They are marked
-  `@pytest.mark.data` and are skipped when the file does not exist, so they run on the server after the pipeline:
-  `pytest -m data`.
+- **Unit tests** run on a tiny input made inside the test (a few rows, a fake image, a random array).
+- **Mini-dataset tests** run the step on `tests/fixtures/mini.py`, a small synthetic dataset with the real layout
+  and quirks: all 32 letters, mojibake Kaggle folders, `A1.jpg` / `ID--<n>--__<uuid>.jpg` / `D_40234.jpg` names,
+  short videos in Ç/Ö/Ü folders, AzSLD sentences with digit tags, a tag without `frameRange`, a missing `Cam1`
+  video and Ç tagged as `C`. Use the pytest fixtures from `tests/conftest.py`:
+  - `mini_raw`: the raw files (`.kaggle`, `.zenodo`, `.sentences`);
+  - `mini_pipeline`: tasks 1–3 already run on it (`.manifest`, `.near_dups`, `.splits`).
+  Every new task must run end to end on the mini dataset.
+- **Output checks** read the real output files. They are marked `@pytest.mark.data`, are skipped when the file
+  does not exist, and only run where the real data is: `pytest -m data`.
+
+**CI** (`.github/workflows/ci.yml`) runs `ruff check .` and `pytest -m "not data"` (unit + mini-dataset tests) on
+Linux and Windows for every pull request. A pull request can be merged only when CI is green. Nobody needs the real
+data or the GPU server to develop a task.
 
 | # | Script | Output | The test checks |
 |---|---|---|---|
@@ -40,7 +49,7 @@ Two kinds of test go in each test file:
 | 12 | `train.py --config configs/rgb_resnet18.yaml` | `runs/rgb_resnet18*/` | pretrained weights load; one step on the debug slice runs; optimizer is created once |
 | 13 | `train.py` | `runs/<name>/` | a run folder has all files listed under Runs; the same seed gives the same loss on a tiny run; class weights sum as expected |
 | 14 | `eval.py --run runs/<name>` | `metrics.json` | on a hand-made `preds.csv` the accuracy, macro-F1, per-class and ECE equal values computed by hand |
-| 15 | `slurm/*.sh`, `.github/workflows/ci.yml` | CI | CI runs `pytest -m "not data"` and passes |
+| 15 | `slurm/*.sh`, `.github/workflows/ci.yml`, `tests/fixtures/mini.py` | CI | CI runs `ruff` and `pytest -m "not data"` on Linux and Windows and passes; the mini dataset reproduces every known data quirk |
 | 16 | `scripts/run_all.sh` | first results table | runs 1 → 14 in order and `pytest -m data` passes at the end |
 
 ## Labels
