@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from avaaz.data.manifest import COLUMNS, build_manifest
-from avaaz.data.media import MediaInfo, image_metadata
+from avaaz.data.media import MediaInfo, image_metadata, video_metadata
 from avaaz.labels import LABEL_ID, LETTERS, fix_letter
 
 
@@ -136,3 +136,19 @@ def test_real_manifest():
     assert (videos["fps"] > 0).all()
     assert (data["width"] > 0).all()
     assert (data["height"] > 0).all()
+
+
+def test_video_metadata_reads_non_ascii_path(tmp_path):
+    folder = tmp_path / "Ç"
+    folder.mkdir()
+    path = folder / "Ç1.mp4"
+    writer = cv2.VideoWriter(str(tmp_path / "ascii.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 10.0, (32, 24))
+    for value in range(5):
+        writer.write(np.full((24, 32, 3), value * 40, dtype=np.uint8))
+    writer.release()
+    (tmp_path / "ascii.mp4").replace(path)
+
+    info = video_metadata(path)
+
+    assert (info.width, info.height, info.n_frames) == (32, 24, 5)
+    assert info.fps > 0

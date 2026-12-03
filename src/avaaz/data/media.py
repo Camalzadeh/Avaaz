@@ -1,5 +1,9 @@
+import shutil
+from contextlib import contextmanager
 from dataclasses import dataclass
 from math import isfinite
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import cv2
 import numpy as np
@@ -26,8 +30,28 @@ def image_metadata(image_bytes):
     return MediaInfo(width, height, 1, None)
 
 
+@contextmanager
+def opencv_path(path):
+    path = Path(path)
+    if str(path).isascii():
+        yield path
+        return
+    with TemporaryDirectory() as folder:
+        copy = Path(folder) / ("video" + path.suffix)
+        shutil.copyfile(path, copy)
+        yield copy
+
+
 def video_metadata(path):
     capture = cv2.VideoCapture(str(path))
+    if not capture.isOpened() and not str(path).isascii():
+        capture.release()
+        with opencv_path(path) as readable:
+            return _read_video_metadata(cv2.VideoCapture(str(readable)))
+    return _read_video_metadata(capture)
+
+
+def _read_video_metadata(capture):
     try:
         if not capture.isOpened():
             raise ValueError("Cannot open video")
