@@ -1,0 +1,25 @@
+seed: 0
+data:
+  source: kaggle
+  manifest: data/processed/manifest.csv
+  split_file: data/splits/kaggle.csv
+  landmarks_dir: data/landmarks/kaggle
+  report: data/processed/landmark_report.csv
+  max_frames: 64
+  noise_std: 0.01
+  rotation_degrees: 10
+  speed_range: [0.8, 1.25]
+model:
+  name: landmark_gru
+  hidden_size: 128
+  num_layers: 1
+  num_classes: 32
+  dropout: 0.2
+train:
+  optimizer: Adam
+  learning_rate: 0.001
+  batch_size: 32
+  epochs: 60
+  weight_decay: 0.0001
+  label_smoothing: 0.1
+  early_stopping_patience: 12
