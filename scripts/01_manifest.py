@@ -1,3 +1,4 @@
+import sys
 import argparse
 from pathlib import Path
 
@@ -6,6 +7,8 @@ from avaaz.paths import PROCESSED, RAW
 
 
 def main():
+    sys.stdout.reconfigure(errors="backslashreplace")
+    sys.stderr.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(
         description="Build the Avaaz dataset manifest on the Linux server. "
         "OpenCV on Windows may fail to open video paths containing Azerbaijani letters."

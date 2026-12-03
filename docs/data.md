@@ -84,13 +84,13 @@ Facts about the data (checked on 2026-12-03):
 
 ```
 kaggle-<label:02d>-<number>        kaggle-03-12                       file Ç12.mp4
-azslfs-<label:02d>-<number>        azslfs-04-40234                    file D_40234.jpg
+azslfs-<label:02d>-<number>        azslfs-04-17                       17th file of letter D
 azsld-<sentence>-<recording>       azsld-24-2022-05-31_15-58-30       one whole recording
 azsld-<sentence>-<recording>-<k>   azsld-24-2022-05-31_15-58-30-03    k-th letter clip of that recording
 ```
 
 The letter is encoded by the label, so ids stay ASCII. Spaces in recording names become `_`.
-AzSLD Fingerspelling IDs use the numeric suffix of the member filename, which preserves the original frame index.
+AzSLD Fingerspelling files are numbered 1, 2, 3 … per letter in natural filename order (`D_7` before `D_40234`). File names are not used directly: static letters are named `ID--<n>--__<uuid>.jpg`, whose trailing digits are not unique. Frame numbers of dynamic letters stay readable from `path`.
 
 ## Task outputs
 

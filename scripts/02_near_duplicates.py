@@ -1,5 +1,6 @@
 """Build the sample_id → group_id mapping consumed by Avaaz's split step."""
 
+import sys
 import argparse
 from collections import defaultdict
 import csv
@@ -161,6 +162,8 @@ def write_groups(output, rows, group_ids):
 
 
 def main():
+    sys.stdout.reconfigure(errors="backslashreplace")
+    sys.stderr.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=PROCESSED / "manifest.csv")
     parser.add_argument("--kaggle", type=Path, default=RAW / "AzSL Dataset")
