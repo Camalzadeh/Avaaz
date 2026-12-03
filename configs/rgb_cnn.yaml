@@ -1,0 +1,25 @@
+seed: 0
+
+data:
+  manifest: data/processed/manifest.csv
+  split_files:
+    kaggle: data/splits/kaggle.csv
+    azslfs: data/splits/azslfs.csv
+  kaggle_root: data/raw/AzSL Dataset
+  azslfs_zip: data/raw/AzSLD/AzSLD_Fingerspelling.zip
+  image_size: 224
+  frames_per_video: 8
+
+model:
+  name: small_cnn
+  num_classes: 32
+  dropout: 0.2
+
+train:
+  optimizer: Adam
+  learning_rate: 0.001
+  batch_size: 64
+  epochs: 30
+  weight_decay: 0.0001
+  label_smoothing: 0.1
+  early_stopping_patience: 8
