@@ -111,6 +111,7 @@ def build_groups(rows, kaggle_dir, archive, threshold, frame_blocks):
                 raise ValueError(f"No frame number in ZIP member: {member}")
             prefix = member.stem[:suffix.start()]
             frame_sequences[letter, member.parent, prefix].append((int(suffix.group()), index))
+            continue
 
         fingerprint = image_hash(row, kaggle_dir, archive)
         hash_key = (letter, fingerprint)
