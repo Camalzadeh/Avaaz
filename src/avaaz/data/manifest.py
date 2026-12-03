@@ -95,10 +95,15 @@ def scan_kaggle(dataset_dir, errors):
     return rows
 
 
+def natural_key(name):
+    return [int(part) if part.isdigit() else part for part in re.split(r"([0-9]+)", name)]
+
+
 def scan_zenodo(zip_path, errors):
     rows = []
 
     with zipfile.ZipFile(zip_path) as archive:
+        by_letter = {}
         for entry in archive.infolist():
             member = entry.filename
             path = PurePosixPath(member)
@@ -106,16 +111,22 @@ def scan_zenodo(zip_path, errors):
                 continue
             if "__MACOSX" in path.parts or path.name.startswith("."):
                 continue
-
             try:
                 letter = zip_letter(path)
-                number = file_number(path)
-                metadata = image_metadata(archive.read(entry))
-            except (OSError, ValueError, RuntimeError, zipfile.BadZipFile, zlib.error, cv2.error) as exc:
+            except ValueError as exc:
                 errors.append((member, str(exc)))
                 continue
+            by_letter.setdefault(letter, []).append(entry)
 
-            rows.append(make_row(Source.AZSLFS, number, member, letter, Media.IMAGE, metadata))
+        for letter, entries in by_letter.items():
+            entries.sort(key=lambda entry: natural_key(PurePosixPath(entry.filename).name))
+            for number, entry in enumerate(entries, start=1):
+                try:
+                    metadata = image_metadata(archive.read(entry))
+                except (OSError, ValueError, RuntimeError, zipfile.BadZipFile, zlib.error, cv2.error) as exc:
+                    errors.append((entry.filename, str(exc)))
+                    continue
+                rows.append(make_row(Source.AZSLFS, number, entry.filename, letter, Media.IMAGE, metadata))
 
     return rows
 

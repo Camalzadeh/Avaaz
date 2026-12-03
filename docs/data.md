@@ -28,7 +28,7 @@ Two kinds of test go in each test file:
 |---|---|---|---|
 | 1 | `01_manifest.py` | `data/processed/manifest.csv` | 10,948 + 2,544 Kaggle rows; 32 letters; ids unique; `label` matches `letter`; videos have `n_frames > 1` and `fps > 0` |
 | 2 | `02_near_dups.py` | `data/processed/near_dups.csv` | every manifest id appears once; two copies of one image get the same group; two different images do not |
-| 3 | `03_split.py` | `data/splits/*.csv` | every id in exactly one split; no `group_id` in two splits; ratios 70/15/15 ± 2 % per letter; same seed gives the same file |
+| 3 | `03_split.py` | `data/splits/*.csv` | every id in exactly one split; no `group_id` in two splits; ratios 70/15/15 per letter within ± 2 % or one sample, whichever is larger; same seed gives the same file |
 | 4 | `04_azsld_letters.py` | `data/processed/azsld_letters.csv` | only the 55 fingerspelling sentences; letters are in `LETTERS`; `start ≤ end < framesCount`; no digits or `.`; ids unique |
 | 5 | `05_data_card.py` | `docs/data_card.md`, `report/figures/data_*.png` | files exist; class counts in the card equal the counts in the split files |
 | 6 | `06_landmarks.py --limit 100` | `data/landmarks/**.npz` | shapes `(T, 2, 21, 3)` and `(T, 2)`; `T = 1` for images; absent hands are all zeros; normalization puts the wrist at the origin |
@@ -84,13 +84,13 @@ Facts about the data (checked on 2026-12-03):
 
 ```
 kaggle-<label:02d>-<number>        kaggle-03-12                       file Ç12.mp4
-azslfs-<label:02d>-<number>        azslfs-04-40234                    file D_40234.jpg
+azslfs-<label:02d>-<number>        azslfs-04-17                       17th file of letter D
 azsld-<sentence>-<recording>       azsld-24-2022-05-31_15-58-30       one whole recording
 azsld-<sentence>-<recording>-<k>   azsld-24-2022-05-31_15-58-30-03    k-th letter clip of that recording
 ```
 
 The letter is encoded by the label, so ids stay ASCII. Spaces in recording names become `_`.
-AzSLD Fingerspelling IDs use the numeric suffix of the member filename, which preserves the original frame index.
+AzSLD Fingerspelling files are numbered 1, 2, 3 … per letter in natural filename order (`D_7` before `D_40234`). File names are not used directly: static letters are named `ID--<n>--__<uuid>.jpg`, whose trailing digits are not unique. Frame numbers of dynamic letters stay readable from `path`.
 
 ## Task outputs
 
@@ -125,7 +125,7 @@ OpenCV's frame count can be an estimate for some MP4 files. Task 7 handles furth
 | `sample_id` | str, every manifest row appears once |
 | `group_id` | str; samples in the same group are near-duplicates, a singleton is its own group |
 
-For AzSLD Fingerspelling dynamic frames, consecutive frames of one video must land in one group.
+For AzSLD Fingerspelling dynamic letters the zip has frame numbers but no video id, and frames are sampled every ~6–9 numbers, so gaps do not show video boundaries. Each letter's frames are sorted by number and cut into 20 contiguous blocks (`--frame-blocks`); one block is one group, so neighbouring frames never land in different splits. These frames are not hashed: all frames of a letter look alike, and hashing merged the blocks into one group that cannot be split.
 
 ### 3. Splits: `data/splits/kaggle.csv`, `data/splits/azslfs.csv`, `data/splits/azsld.csv`
 
@@ -134,7 +134,7 @@ For AzSLD Fingerspelling dynamic frames, consecutive frames of one video must la
 | `sample_id` | str |
 | `split` | `train` / `val` / `test` |
 
-- Kaggle and AzSLD Fingerspelling: 70 / 15 / 15, stratified by letter, a whole `group_id` goes to one split, seed 42.
+- Kaggle and AzSLD Fingerspelling: 70 / 15 / 15 within ± 2 % or one sample per letter, stratified by letter, a whole `group_id` goes to one split, seed 42.
 - AzSLD letter clips: split **by sentence** (all recordings of a sentence in one split).
   - Keep at least 3 test clips for every letter that has 10 or more clips.
 - Split files are committed to git and never regenerated after 4 Dec.

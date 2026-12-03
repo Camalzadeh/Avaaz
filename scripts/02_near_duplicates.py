@@ -1,5 +1,6 @@
 """Build the sample_id → group_id mapping consumed by Avaaz's split step."""
 
+import sys
 import argparse
 from collections import defaultdict
 import csv
@@ -12,11 +13,10 @@ from zipfile import BadZipFile, ZipFile
 import numpy as np
 from PIL import Image, ImageOps
 
+from avaaz.labels import DYNAMIC as DYNAMIC_LETTERS
+from avaaz.paths import PROCESSED, RAW
 
-ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "data" / "raw"
-PROCESSED = ROOT / "data" / "processed"
-DYNAMIC_LETTERS = frozenset("ÇDGKÖÜYZ")
+
 FRAME_SUFFIX = re.compile(r"(\d+)$")
 ANGLES = np.pi * np.outer(np.arange(8), np.arange(32) + 0.5) / 32
 DCT = np.cos(ANGLES)
@@ -70,7 +70,7 @@ def image_hash(row, kaggle_dir, archive):
         raise ValueError(f"Cannot hash {row['sample_id']} ({path}): {error}") from error
 
 
-def build_groups(rows, kaggle_dir, archive, threshold, frame_gap):
+def build_groups(rows, kaggle_dir, archive, threshold, frame_blocks):
     parents = list(range(len(rows)))
     sizes = [1] * len(rows)
 
@@ -111,6 +111,7 @@ def build_groups(rows, kaggle_dir, archive, threshold, frame_gap):
                 raise ValueError(f"No frame number in ZIP member: {member}")
             prefix = member.stem[:suffix.start()]
             frame_sequences[letter, member.parent, prefix].append((int(suffix.group()), index))
+            continue
 
         fingerprint = image_hash(row, kaggle_dir, archive)
         hash_key = (letter, fingerprint)
@@ -128,13 +129,11 @@ def build_groups(rows, kaggle_dir, archive, threshold, frame_gap):
                 merge(index, other_index)
         representatives[hash_key] = index
 
-    # The ZIP has frame indices but no recording IDs. Nearby indices within a
-    # filename sequence are treated as one group, even if the hand has moved.
     for frames in frame_sequences.values():
         frames.sort()
-        for (first, left), (second, right) in zip(frames, frames[1:]):
-            if second - first <= frame_gap:
-                merge(left, right)
+        for block in np.array_split(np.arange(len(frames)), min(frame_blocks, len(frames))):
+            for position in block[1:]:
+                merge(frames[block[0]][1], frames[position][1])
 
     group_ids = {}
     for index, row in enumerate(rows):
@@ -164,6 +163,8 @@ def write_groups(output, rows, group_ids):
 
 
 def main():
+    sys.stdout.reconfigure(errors="backslashreplace")
+    sys.stderr.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=PROCESSED / "manifest.csv")
     parser.add_argument("--kaggle", type=Path, default=RAW / "AzSL Dataset")
@@ -171,11 +172,11 @@ def main():
     parser.add_argument("--output", type=Path, default=PROCESSED / "near_dups.csv")
     parser.add_argument("--threshold", type=int, choices=range(13), default=6,
                         help="Maximum Hamming distance between hashes (default: 6)")
-    parser.add_argument("--frame-gap", type=int, default=1,
-                        help="Maximum index gap for consecutive AzSLD frames (default: 1)")
+    parser.add_argument("--frame-blocks", type=int, default=20,
+                        help="Contiguous blocks per AzSLD dynamic-letter frame sequence (default: 20)")
     args = parser.parse_args()
-    if args.frame_gap < 0:
-        parser.error("--frame-gap must be nonnegative")
+    if args.frame_blocks < 1:
+        parser.error("--frame-blocks must be positive")
     if args.manifest.resolve() == args.output.resolve():
         parser.error("--output must not overwrite the manifest")
 
@@ -184,9 +185,9 @@ def main():
         needs_zip = any(row["source"] == "azslfs" and row["media"] == "image" for row in rows)
         if needs_zip:
             with ZipFile(args.zenodo) as archive:
-                group_ids = build_groups(rows, args.kaggle, archive, args.threshold, args.frame_gap)
+                group_ids = build_groups(rows, args.kaggle, archive, args.threshold, args.frame_blocks)
         else:
-            group_ids = build_groups(rows, args.kaggle, None, args.threshold, args.frame_gap)
+            group_ids = build_groups(rows, args.kaggle, None, args.threshold, args.frame_blocks)
         write_groups(args.output, rows, group_ids)
     except (OSError, ValueError, BadZipFile) as error:
         parser.exit(1, f"Error: {error}\n")

@@ -89,6 +89,11 @@ def _validate_inputs(manifest, near_dups):
     return joined
 
 
+def allowed_deviation(n_samples, tolerance=RATIO_TOLERANCE):
+    """Return the allowed ratio error: the tolerance, or one sample for small classes."""
+    return max(tolerance, 1.0 / n_samples)
+
+
 def build_splits(manifest, near_dups, *, seed=42, tolerance=RATIO_TOLERANCE):
     """Return source-specific split tables while keeping every group together.
 
@@ -136,12 +141,13 @@ def build_splits(manifest, near_dups, *, seed=42, tolerance=RATIO_TOLERANCE):
 
     for (source, letter), samples in data.groupby(["source", "letter"], sort=True):
         observed = samples["split"].value_counts(normalize=True)
+        allowed = allowed_deviation(len(samples), tolerance)
         for split, target in SPLIT_RATIOS.items():
             ratio = float(observed.get(split, 0.0))
-            if abs(ratio - target) > tolerance + 1e-12:
+            if abs(ratio - target) > allowed + 1e-12:
                 raise ValueError(
                     f"Group-aware split for {source}/{letter} is outside the "
-                    f"±{tolerance:.0%} tolerance: {split}={ratio:.1%}, expected {target:.0%}. "
+                    f"±{allowed:.1%} tolerance: {split}={ratio:.1%}, expected {target:.0%}. "
                     "The current near-duplicate groups may be too large to meet the target."
                 )
 

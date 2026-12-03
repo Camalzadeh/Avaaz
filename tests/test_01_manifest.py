@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from avaaz.data.manifest import COLUMNS, build_manifest
-from avaaz.data.media import MediaInfo, image_metadata
+from avaaz.data.media import MediaInfo, image_metadata, video_metadata
 from avaaz.labels import LABEL_ID, LETTERS, fix_letter
 
 
@@ -59,8 +59,8 @@ def test_build_manifest(tmp_path):
     assert output.exists()
     assert list(result.columns) == COLUMNS
     assert result["sample_id"].tolist() == [
-        "azslfs-04-7",
-        "azslfs-04-40234",
+        "azslfs-04-1",
+        "azslfs-04-3",
         "kaggle-00-1",
         "kaggle-03-2",
     ]
@@ -136,3 +136,37 @@ def test_real_manifest():
     assert (videos["fps"] > 0).all()
     assert (data["width"] > 0).all()
     assert (data["height"] > 0).all()
+
+
+def test_video_metadata_reads_non_ascii_path(tmp_path):
+    folder = tmp_path / "Ç"
+    folder.mkdir()
+    path = folder / "Ç1.mp4"
+    writer = cv2.VideoWriter(str(tmp_path / "ascii.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 10.0, (32, 24))
+    for value in range(5):
+        writer.write(np.full((24, 32, 3), value * 40, dtype=np.uint8))
+    writer.release()
+    (tmp_path / "ascii.mp4").replace(path)
+
+    info = video_metadata(path)
+
+    assert (info.width, info.height, info.n_frames) == (32, 24, 5)
+    assert info.fps > 0
+
+
+def test_zenodo_ids_do_not_collide_for_uuid_names(tmp_path):
+    image = np.zeros((10, 10, 3), dtype=np.uint8)
+    image_bytes = cv2.imencode(".jpg", image)[1].tobytes()
+    kaggle = tmp_path / "kaggle"
+    (kaggle / "A").mkdir(parents=True)
+    (kaggle / "A" / "A1.jpg").write_bytes(image_bytes)
+    zenodo = tmp_path / "zenodo.zip"
+    with zipfile.ZipFile(zenodo, "w") as archive:
+        archive.writestr("C/ID--1--__aaaa-0033.jpg", image_bytes)
+        archive.writestr("C/C33.jpg", image_bytes)
+        archive.writestr("C/ID--2--__bbbb-0033.jpg", image_bytes)
+
+    result = build_manifest(kaggle, zenodo, tmp_path / "manifest.csv")
+
+    zenodo_ids = result.loc[result["source"] == "azslfs", "sample_id"].tolist()
+    assert zenodo_ids == ["azslfs-02-1", "azslfs-02-2", "azslfs-02-3"]

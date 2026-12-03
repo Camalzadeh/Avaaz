@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from avaaz.data.splits import OUTPUT_FILES, SPLIT_RATIOS, build_splits, write_splits
+from avaaz.data.splits import OUTPUT_FILES, SPLIT_RATIOS, allowed_deviation, build_splits, write_splits
 from avaaz.labels import LABEL_ID
 
 
@@ -37,8 +37,9 @@ def assert_ratios(split_table, manifest):
     joined = manifest.merge(split_table, on="sample_id", validate="one_to_one")
     for _, samples in joined.groupby(["source", "letter"]):
         actual = samples["split"].value_counts(normalize=True)
+        allowed = allowed_deviation(len(samples)) + 1e-12
         for split, target in SPLIT_RATIOS.items():
-            assert actual.get(split, 0.0) == pytest.approx(target, abs=0.02)
+            assert actual.get(split, 0.0) == pytest.approx(target, abs=allowed)
 
 
 def test_splits_are_balanced_group_safe_and_deterministic():
