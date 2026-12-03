@@ -40,6 +40,17 @@ def _fake_zip(tmp_path):
         archive.writestr("S/3/ann/rec4.mp4.json", _annotation(cedilla))
     return path
 
+def _write_simple_zip(tmp_path, csv_text, tags, frames=100, include_annotation=True):
+    path = tmp_path / "simple.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("sentence_list.csv", csv_text)
+        archive.writestr("S/1/Cam1/r1.mp4", b"x")
+        if include_annotation:
+            archive.writestr(
+                "S/1/ann/r1.mp4.json",
+                _annotation(tags, frames),
+            )
+    return path
 
 def test_spelled_words_only_hyphenated():
     assert spelled_words("Mən S-A-H-İ-L, gedirəm.") == ["S-A-H-İ-L"]
@@ -75,6 +86,66 @@ def test_build_table_on_fake_zip(tmp_path):
 
     reasons = {reason.split(" ")[0] for _, reason in errors}
     assert reasons == {"not", "missing", "bad"}  # "not a letter", "missing frameRange", "bad frameRange"
+
+def test_frame_range_boundaries(tmp_path):
+    tags = [
+        {"name": "S", "frameRange": [0, 99]},
+        {"name": "A", "frameRange": [10, 100]},
+    ]
+    errors = []
+    table = build_table(
+        _write_simple_zip(tmp_path, "id,sentence\n1,S-A\n", tags),
+        errors,
+    )
+    assert table["letter"].tolist() == ["S"]
+    assert errors == [("azsld-1-r1:A", "bad frameRange 10-100 of 100")]
+
+
+def test_semicolon_csv_with_commas_in_text(tmp_path):
+    csv_text = 'id;sentence\n1;"Salam, mən S-A, yazıram"\n'
+    tags = [
+        {"name": "S", "frameRange": [1, 2]},
+        {"name": "A", "frameRange": [4, 5]},
+    ]
+    table = build_table(
+        _write_simple_zip(tmp_path, csv_text, tags),
+        [],
+    )
+    assert table["letter"].tolist() == ["S", "A"]
+
+
+def test_extra_tags_stay_without_word(tmp_path):
+    tags = [
+        {"name": n, "frameRange": [i * 5, i * 5 + 2]}
+        for i, n in enumerate("STU")
+    ]
+    table = build_table(
+        _write_simple_zip(tmp_path, "id,sentence\n1,S-A\n", tags),
+        [],
+    )
+    assert table["letter"].tolist() == ["S", "T", "U"]
+    assert table["position"].tolist() == [0, -1, -1]
+
+
+def test_missing_annotation_folder_raises(tmp_path):
+    path = _write_simple_zip(
+        tmp_path,
+        "id,sentence\n7,S-A\n",
+        [],
+        include_annotation=False,
+    )
+    with pytest.raises(ValueError, match="No annotation folder"):
+        build_table(path, [])
+
+
+def test_no_spelled_sentences_raises(tmp_path):
+    path = _write_simple_zip(
+        tmp_path,
+        "id,sentence\n1,Salam dünya\n",
+        [],
+    )
+    with pytest.raises(ValueError, match="No letter clips"):
+        build_table(path, [])
 
 
 @pytest.mark.data
