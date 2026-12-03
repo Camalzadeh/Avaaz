@@ -90,7 +90,7 @@ azsld-<sentence>-<recording>-<k>   azsld-24-2022-05-31_15-58-30-03    k-th lette
 ```
 
 The letter is encoded by the label, so ids stay ASCII. Spaces in recording names become `_`.
-How AzSLD Fingerspelling files are numbered is decided in task 1 and written back here.
+AzSLD Fingerspelling members are sorted lexicographically by their ZIP member paths. Within each letter, image files receive sequential numbers starting from 1.
 
 ## Task outputs
 
