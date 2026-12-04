@@ -20,13 +20,14 @@ import numpy as np
 import pandas as pd
 import torch
 import yaml
-from sklearn.metrics import confusion_matrix, f1_score
+from sklearn.metrics import f1_score
 from torch import nn
 from torch.utils.data import DataLoader, Subset
 
 from avaaz.data.datasets import ImageDataset, collate_rgb
 from avaaz.data.landmark_sequences import LandmarkSequenceDataset, collate_landmark_sequences
-from avaaz.labels import CONFUSABLE_PAIRS, LABEL_ID, LETTERS, NUM_CLASSES, STATIC
+from avaaz.evaluation import PROBABILITY_COLUMNS, classification_metrics
+from avaaz.labels import LABEL_ID, NUM_CLASSES, STATIC
 from avaaz.models.landmark import StaticMLP
 from avaaz.models.landmark_gru import LandmarkGRU
 from avaaz.models.rgb import RGBResNet18, SmallCNN
@@ -345,7 +346,10 @@ def run_training(
     best_state = _load_checkpoint(best_path, device)
     model.load_state_dict(best_state["model_state_dict"])
     val_loss, val_predictions = _run_epoch(model, val_loader, criterion, device, collect=True)
-    metrics = _calculate_metrics(val_predictions, val_loss)
+    metrics = classification_metrics(
+        val_predictions["labels"], val_predictions["predictions"], val_predictions["probabilities"]
+    )
+    metrics["loss"] = float(val_loss)
     metrics["best_epoch"] = best_state["epoch"]
     metrics["seed"] = seed
     _write_predictions(run_dir / "preds.csv", val_predictions)
@@ -355,46 +359,6 @@ def run_training(
     meta["device"] = str(device)
     _write_json(meta_path, meta)
     return run_dir
-
-
-def _calculate_metrics(output, loss):
-    labels = output["labels"]
-    predictions = output["predictions"]
-    probabilities = np.asarray(output["probabilities"], dtype=np.float64)
-    matrix = confusion_matrix(labels, predictions, labels=range(NUM_CLASSES))
-    per_class_f1 = f1_score(labels, predictions, labels=range(NUM_CLASSES), average=None, zero_division=0)
-    per_class = {
-        letter: {"f1": float(per_class_f1[index]), "support": int(matrix[index].sum())}
-        for index, letter in enumerate(LETTERS)
-    }
-    pairs = {
-        f"{left}/{right}": {
-            f"{left}_as_{right}": int(matrix[LABEL_ID[left], LABEL_ID[right]]),
-            f"{right}_as_{left}": int(matrix[LABEL_ID[right], LABEL_ID[left]]),
-        }
-        for left, right in CONFUSABLE_PAIRS
-    }
-    return {
-        "loss": float(loss),
-        "accuracy": float(np.mean(np.asarray(labels) == np.asarray(predictions))),
-        "macro_f1": float(f1_score(labels, predictions, labels=range(NUM_CLASSES), average="macro", zero_division=0)),
-        "per_class": per_class,
-        "pairs": pairs,
-        "ece": _expected_calibration_error(labels, probabilities),
-    }
-
-
-def _expected_calibration_error(labels, probabilities, bins=15):
-    probabilities = np.asarray(probabilities, dtype=np.float64)
-    confidences = probabilities.max(axis=1)
-    correct = probabilities.argmax(axis=1) == np.asarray(labels)
-    error = 0.0
-    for index in range(bins):
-        lower, upper = index / bins, (index + 1) / bins
-        inside = (confidences >= lower) & ((confidences < upper) if index < bins - 1 else (confidences <= upper))
-        if inside.any():
-            error += inside.mean() * abs(float(correct[inside].mean()) - float(confidences[inside].mean()))
-    return float(error)
 
 
 def _build_optimizer(model, settings):
@@ -582,8 +546,7 @@ def _write_train_log(path, rows):
 
 
 def _write_predictions(path, output):
-    probability_columns = [f"prob_{index:02d}" for index in range(NUM_CLASSES)]
-    columns = ["sample_id", "split", "label", "pred", *probability_columns]
+    columns = ["sample_id", "split", "label", "pred", *PROBABILITY_COLUMNS]
     with Path(path).open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=columns)
         writer.writeheader()
@@ -591,7 +554,7 @@ def _write_predictions(path, output):
             output["sample_ids"], output["labels"], output["predictions"], output["probabilities"], strict=True
         ):
             row = {"sample_id": sample_id, "split": "val", "label": label, "pred": prediction}
-            row.update({column: float(probability) for column, probability in zip(probability_columns, probabilities)})
+            row.update({column: float(probability) for column, probability in zip(PROBABILITY_COLUMNS, probabilities, strict=True)})
             writer.writerow(row)
 
 
@@ -645,48 +608,6 @@ def _run_epoch(model, loader, criterion, device, *, optimizer=None, collect=Fals
     return epoch_loss
 
 
-def _calculate_metrics(output, loss):
-    labels = output["labels"]
-    predictions = output["predictions"]
-    probabilities = np.asarray(output["probabilities"], dtype=np.float64)
-    matrix = confusion_matrix(labels, predictions, labels=range(NUM_CLASSES))
-    per_class_f1 = f1_score(labels, predictions, labels=range(NUM_CLASSES), average=None, zero_division=0)
-    per_class = {
-        letter: {"f1": float(per_class_f1[index]), "support": int(matrix[index].sum())}
-        for index, letter in enumerate(LETTERS)
-    }
-    pairs = {
-        f"{left}/{right}": {
-            f"{left}_as_{right}": int(matrix[LABEL_ID[left], LABEL_ID[right]]),
-            f"{right}_as_{left}": int(matrix[LABEL_ID[right], LABEL_ID[left]]),
-        }
-        for left, right in CONFUSABLE_PAIRS
-    }
-    return {
-        "loss": float(loss),
-        "accuracy": float(np.mean(np.asarray(labels) == np.asarray(predictions))),
-        "macro_f1": float(f1_score(labels, predictions, labels=range(NUM_CLASSES), average="macro", zero_division=0)),
-        "per_class": per_class,
-        "pairs": pairs,
-        "ece": _expected_calibration_error(labels, probabilities),
-    }
-
-
-def _expected_calibration_error(labels, probabilities, bins=15):
-    probabilities = np.asarray(probabilities, dtype=np.float64)
-    confidences = probabilities.max(axis=1)
-    correct = probabilities.argmax(axis=1) == np.asarray(labels)
-    error = 0.0
-    for index in range(bins):
-        lower, upper = index / bins, (index + 1) / bins
-        inside = (confidences >= lower) & (
-            (confidences < upper) if index < bins - 1 else (confidences <= upper)
-        )
-        if inside.any():
-            error += inside.mean() * abs(float(correct[inside].mean()) - float(confidences[inside].mean()))
-    return float(error)
-
-
 def _build_optimizer(model, settings):
     name = str(settings.get("optimizer", "Adam")).lower()
     optimizers = {"adam": torch.optim.Adam, "adamw": torch.optim.AdamW, "sgd": torch.optim.SGD}
@@ -872,8 +793,7 @@ def _write_train_log(path, rows):
 
 
 def _write_predictions(path, output):
-    probability_columns = [f"prob_{index:02d}" for index in range(NUM_CLASSES)]
-    columns = ["sample_id", "split", "label", "pred", *probability_columns]
+    columns = ["sample_id", "split", "label", "pred", *PROBABILITY_COLUMNS]
     with Path(path).open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=columns)
         writer.writeheader()
@@ -881,7 +801,7 @@ def _write_predictions(path, output):
             output["sample_ids"], output["labels"], output["predictions"], output["probabilities"], strict=True
         ):
             row = {"sample_id": sample_id, "split": "val", "label": label, "pred": prediction}
-            row.update({column: float(probability) for column, probability in zip(probability_columns, probabilities)})
+            row.update({column: float(probability) for column, probability in zip(PROBABILITY_COLUMNS, probabilities, strict=True)})
             writer.writerow(row)
 
 
