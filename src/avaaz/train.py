@@ -11,7 +11,6 @@ import platform
 import random
 import subprocess
 import sys
-import tempfile
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
@@ -98,8 +97,22 @@ def build_model(config):
     raise ValueError(f"Unsupported model name: {name!r}")
 
 
-def build_datasets(config, *, root=ROOT, seed=0):
-    """Build train/validation datasets and their model-appropriate collator."""
+def build_datasets(config, *, root=ROOT, seed=0, splits=("train", "val")):
+    """Build the requested datasets and their model-appropriate collator.
+
+    The returned dataset mapping is keyed by split name. The default still
+    builds train and validation data for ``run_training``.
+    """
+    if isinstance(splits, str):
+        raise ValueError("splits must be a nonempty sequence of unique split names")
+    requested_splits = tuple(splits)
+    if (
+        not requested_splits
+        or len(set(requested_splits)) != len(requested_splits)
+        or any(split not in {"train", "val", "test"} for split in requested_splits)
+    ):
+        raise ValueError("splits must contain unique names from train, val, and test")
+
     model_name = config["model"]["name"]
     data = deepcopy(config.get("data", {}))
     if model_name in {"static_mlp", "landmark_gru"}:
@@ -119,20 +132,17 @@ def build_datasets(config, *, root=ROOT, seed=0):
                 filtered["label"].isin(allowed) & filtered["sample_id"].isin(available),
                 ["sample_id", "split"],
             ]
-            with tempfile.TemporaryDirectory(prefix="avaaz_static_splits_") as folder:
-                filtered_path = Path(folder) / "static_splits.csv"
-                filtered.to_csv(filtered_path, index=False)
-                static_data = {**data, "split_file": filtered_path}
-                datasets = {
-                    split: LandmarkSequenceDataset(**static_data, split=split, seed=seed)
-                    for split in ("train", "val")
-                }
+            static_data = {**data, "split_file": filtered[["sample_id", "split"]]}
+            datasets = {
+                split: LandmarkSequenceDataset(**static_data, split=split, seed=seed)
+                for split in requested_splits
+            }
         else:
             datasets = {
                 split: LandmarkSequenceDataset(**data, split=split, seed=seed)
-                for split in ("train", "val")
+                for split in requested_splits
             }
-        return datasets["train"], datasets["val"], collate_landmark_sequences
+        return datasets, collate_landmark_sequences
 
     for key in ("manifest", "kaggle_root", "azslfs_zip"):
         if data.get(key) is not None:
@@ -143,9 +153,9 @@ def build_datasets(config, *, root=ROOT, seed=0):
         }
     datasets = {
         split: ImageDataset(**data, split=split)
-        for split in ("train", "val")
+        for split in requested_splits
     }
-    return datasets["train"], datasets["val"], collate_rgb
+    return datasets, collate_rgb
 
 
 def run_training(
@@ -203,7 +213,8 @@ def run_training(
     if (train_dataset is None) != (val_dataset is None):
         raise ValueError("train_dataset and val_dataset must be supplied together")
     if train_dataset is None:
-        train_dataset, val_dataset, collate_fn = build_datasets(resolved, seed=seed)
+        datasets, collate_fn = build_datasets(resolved, seed=seed)
+        train_dataset, val_dataset = datasets["train"], datasets["val"]
 
     train_labels = _labels_for_dataset(train_dataset)
     class_weights = compute_class_weights(train_labels, resolved["model"].get("num_classes", NUM_CLASSES))

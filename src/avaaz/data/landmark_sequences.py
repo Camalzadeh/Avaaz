@@ -30,6 +30,8 @@ def augment_landmarks(xyz, present, score, fps, *, noise_std, rotation_degrees, 
 
 
 def _read_rows(path):
+    if hasattr(path, "columns") and hasattr(path, "to_dict"):
+        return path.to_dict(orient="records")
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
         return list(csv.DictReader(stream))
 
