@@ -2,14 +2,14 @@ seed: 0
 
 data:
   source: kaggle
+  manifest: data/processed/manifest.csv
   split_file: data/splits/kaggle.csv
   landmarks_dir: data/landmarks/kaggle
+  report: data/processed/landmark_report.csv
   static_only: true
 
 model:
   name: static_mlp
-  input_shape: [1, 2, 21, 3]
-  hidden_dims: [256, 128]
   num_classes: 32
   dropout: 0.2
 
