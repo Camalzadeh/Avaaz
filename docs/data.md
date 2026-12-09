@@ -239,3 +239,13 @@ Final results use seeds 0, 1, 2 and report mean ± std.
 
 Kaggle test, AzSLD Fingerspelling test and AzSLD letters test are evaluated **once, on 15 Dec**.
 Until then only `train` and `val` are used for any decision.
+
+### MediaPipe model and landmark extraction
+
+Download the [MediaPipe Hand Landmarker model](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task)
+to `data/raw/hand_landmarker.task`. Both landmark scripts accept a custom path via `--model`.
+
+For full extraction, `scripts/07_landmarks_all.py --skip-existing` reuses valid
+landmark archives. Parallel workers use zero-based `--shard i/N` and write
+`landmark_report.shard-i-of-N.csv`. Run `--merge-reports N` with the same inputs
+to reconstruct the canonical `landmark_report.csv` in manifest order.

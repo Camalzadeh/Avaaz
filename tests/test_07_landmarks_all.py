@@ -116,3 +116,47 @@ def test_real_report_matches_manifest_recordings_and_archives():
             with np.load(path, allow_pickle=False) as data:
                 assert data["xyz"].shape == (int(row["n_frames"]), 2, 21, 3)
                 assert not data["xyz"][~data["present"]].any()
+
+
+def test_skip_existing_reuses_archive_and_preserves_report(tmp_path):
+    script = runpy.run_path(str(ROOT / "scripts/07_landmarks_all.py"))
+    sample = script["Sample"]("kaggle-03-1", "kaggle", "clip.mp4", "video")
+
+    def fake_extract(*args):
+        return *track([1, 0, 3], [0.9, 0, 0.9]), np.float32(25)
+
+    args = ([sample], None, tmp_path, {}, tmp_path)
+    globals_ = script["process_samples"].__globals__
+    with patch.dict(globals_, extract_sample=fake_extract):
+        expected = list(script["process_samples"](*args))
+    with patch.dict(globals_, extract_sample=lambda *_: pytest.fail("Archive was reprocessed")):
+        assert list(script["process_samples"](*args, skip_existing=True)) == expected
+
+    (tmp_path / "kaggle/kaggle-03-1.npz").write_bytes(b"partial")
+    with patch.dict(globals_, extract_sample=fake_extract):
+        assert list(script["process_samples"](*args, skip_existing=True)) == expected
+
+
+def test_three_shard_reports_merge_to_the_unsharded_report(tmp_path):
+    script = runpy.run_path(str(ROOT / "scripts/07_landmarks_all.py"))
+    samples = [script["Sample"](str(i), "kaggle", f"{i}.jpg", "image") for i in range(8)]
+    canonical = tmp_path / "landmark_report.csv"
+
+    def fake_extract(landmarker, sample, kaggle, archives):
+        xyz, present, score = track([1], [0.9])
+        return xyz, present & (int(sample.sample_id) % 2 == 0), score, np.float32(0)
+
+    def process(subset):
+        return script["process_samples"](subset, None, tmp_path, {}, tmp_path / "out")
+
+    ids = []
+    with patch.dict(script["process_samples"].__globals__, extract_sample=fake_extract):
+        script["write_report"](tmp_path / "unsharded.csv", process(samples))
+        for index in range(3):
+            shard = script["shard_report"](canonical, index, 3)
+            rows = list(process(samples[index::3]))
+            ids.extend(row[0] for row in rows)
+            script["write_report"](shard, rows)
+    assert sorted(ids) == sorted(sample.sample_id for sample in samples)
+    assert script["merge_reports"](canonical, samples, 3) == (8, 4)
+    assert canonical.read_bytes() == (tmp_path / "unsharded.csv").read_bytes()

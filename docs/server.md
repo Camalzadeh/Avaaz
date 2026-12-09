@@ -79,3 +79,21 @@ Only actual run time is charged, so set `--time` close to what the job needs.
 
 PyTorch must come from the CUDA 12.8 index (`requirements-torch.txt`).
 The default `pip install torch` fails on this server with "driver too old".
+
+### MediaPipe and landmark jobs
+
+If MediaPipe cannot load `libGLESv2.so.2` on the Linux server, install the
+libraries under your home directory without admin access:
+
+```bash
+mkdir -p ~/gles && cd ~/gles
+apt-get download libgles2 libglvnd0 libegl1
+for f in *.deb; do dpkg -x "$f" root; done
+export LD_LIBRARY_PATH="$HOME/gles/root/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+```
+
+From the repository root, submit `sbatch slurm/landmarks.sh`. The script sets
+the library path, starts at most six extraction workers, and merges their
+reports only if all workers succeed. Submit the same command again to resume
+after an interruption. Set `AVAAZ_LANDMARK_SHARDS` to an integer from 1 to 6 for
+a smaller run. Avoid concurrent full landmark jobs writing to the same paths.
