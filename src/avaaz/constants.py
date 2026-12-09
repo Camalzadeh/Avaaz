@@ -4,6 +4,7 @@ from enum import Enum
 class Source(str, Enum):
     KAGGLE = "kaggle"
     AZSLFS = "azslfs"
+    AZSLD = "azsld"
 
 
 class Media(str, Enum):
