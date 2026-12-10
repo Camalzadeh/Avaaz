@@ -324,8 +324,15 @@ def build_azsld_splits(annotations, landmark_dir, *, seed=42, report=None):
     if unavailable:
         data = data[~data["recording_id"].isin(unavailable)].reset_index(drop=True)
 
+    if data.empty:
+        raise FileNotFoundError(
+            "Landmark file not found or no usable AzSLD recordings remain"
+        )
+
     validate_landmark_slices(data, landmark_dir)
     return build_sentence_splits(data, seed=seed)
+
+  
 
 
 def write_azsld_splits(splits, output_path):
