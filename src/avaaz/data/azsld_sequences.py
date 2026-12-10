@@ -294,9 +294,36 @@ def build_sentence_splits(annotations, *, seed=42):
     )
 
 
-def build_azsld_splits(annotations, landmark_dir, *, seed=42):
-    """Validate letter slices and return the AzSLD split table."""
+def _as_bool(value):
+    return str(value).strip().lower() in {"true", "1"}
+
+
+def find_unavailable_recordings(annotations, landmark_dir, report=None):
+    """Recording ids without a landmark .npz or rejected (keep=False) in the report."""
+    landmark_dir = Path(landmark_dir)
+    recording_ids = set(annotations["recording_id"].astype(str).str.strip())
+
+    unavailable = {
+        recording_id
+        for recording_id in recording_ids
+        if not (landmark_dir / f"{recording_id}.npz").is_file()
+    }
+
+    if report is not None:
+        rejected = report.loc[~report["keep"].map(_as_bool), "sample_id"]
+        unavailable |= recording_ids & set(rejected.astype(str).str.strip())
+
+    return sorted(unavailable)
+
+
+def build_azsld_splits(annotations, landmark_dir, *, seed=42, report=None):
+    """Drop unusable recordings, validate letter slices, return the split table."""
     data = _validate_annotations(annotations)
+
+    unavailable = find_unavailable_recordings(data, landmark_dir, report)
+    if unavailable:
+        data = data[~data["recording_id"].isin(unavailable)].reset_index(drop=True)
+
     validate_landmark_slices(data, landmark_dir)
     return build_sentence_splits(data, seed=seed)
 
