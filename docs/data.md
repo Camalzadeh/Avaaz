@@ -254,3 +254,17 @@ For full extraction, `scripts/07_landmarks_all.py --skip-existing` reuses valid
 landmark archives. Parallel workers use zero-based `--shard i/N` and write
 `landmark_report.shard-i-of-N.csv`. Run `--merge-reports N` with the same inputs
 to reconstruct the canonical `landmark_report.csv` in manifest order.
+
+## Browser model export
+
+Run `python scripts/26_export_onnx.py --run runs/<landmark_run>` with a finished
+32-class LandmarkGRU run. The script uses the run's `config.yaml` and loads
+`checkpoints/<landmark_run>/best.pt`. It writes `demo/model.onnx` and
+`demo/fixture.json`. Use `--checkpoints-dir` or `--output-dir` to override the
+respective directories.
+
+The ONNX inputs are normalized float32 landmarks `x` with shape `(1, T, 2, 21, 3)`
+and a boolean frame mask `mask` with shape `(1, T)`. Supply at least one valid frame.
+The frame count `T` may vary. The output `probabilities` has shape `(1, 32)` and follows
+the repository's alphabet order. The fixture contains the same named tensors
+as nested arrays and a `letters` array for the class order.
