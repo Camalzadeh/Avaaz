@@ -58,7 +58,8 @@ def test_class_weights_have_expected_sum_and_zero_for_missing_classes():
     assert torch.count_nonzero(weights[3:]) == 0
 
 
-def test_run_writes_all_artifacts_and_resumes_deterministically(tmp_path):
+@pytest.mark.parametrize("legacy_checkpoint", [False, True])
+def test_run_writes_all_artifacts_and_resumes_deterministically(tmp_path, legacy_checkpoint):
     config = tiny_config()
     train_dataset = TinyLandmarkDataset()
     val_dataset = TinyLandmarkDataset()
@@ -108,17 +109,28 @@ def test_run_writes_all_artifacts_and_resumes_deterministically(tmp_path):
         stop_after_epoch=1,
         device="cpu",
     )
+    checkpoint = checkpoints / "resumed" / "latest.pt"
+    if legacy_checkpoint:
+        saved = torch.load(checkpoint, weights_only=False)
+        del saved["macro_f1_present_classes"]
+        # The fixture contains two out of the 32 classes.
+        saved["best_macro_f1"] /= 16
+        for row in saved["history"]:
+            row["val_macro_f1"] /= 16
+        torch.save(saved, checkpoint)
+
     resumed_run = run_training(
         config,
         runs_dir=runs,
         checkpoints_dir=checkpoints,
-        resume=checkpoints / "resumed" / "latest.pt",
+        resume=checkpoint,
         train_dataset=train_dataset,
         val_dataset=val_dataset,
         device="cpu",
     )
     assert partial_run == resumed_run
     assert _train_losses(resumed_run / "train_log.csv") == first_losses
+    assert (resumed_run / "train_log.csv").read_text() == (full_run / "train_log.csv").read_text()
 
 
 def _train_losses(path):
