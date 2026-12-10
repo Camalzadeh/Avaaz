@@ -249,3 +249,8 @@ For full extraction, `scripts/07_landmarks_all.py --skip-existing` reuses valid
 landmark archives. Parallel workers use zero-based `--shard i/N` and write
 `landmark_report.shard-i-of-N.csv`. Run `--merge-reports N` with the same inputs
 to reconstruct the canonical `landmark_report.csv` in manifest order.
+### AzSLD signers
+
+AzSLD is a single dataset, but its components were recorded by different groups of people (Alishzade & Hasanov, *Data in Brief* 58, 111230, 2025). The paper reports 43 signers in total. AzSLD Sentences was recorded by native Deaf signers: each sentence was signed by at least 18 of the 40 participants (the Zenodo record says 18 to 25 signers per sentence), in a lab with a white background and two cameras. The isolated fingerspelling samples in the paper come from more than 200 non-native volunteers collected through a Telegram bot and validated by native signers, so the two parts were most likely recorded by different people. We cannot verify this: neither our files nor the annotation JSONs contain a signer ID, and the Zenodo fingerspelling archive we use (7,359 frames) does not match the paper's count (10,864 images and 3,587 videos).
+
+Consequences: the "native test" may not be completely signer-independent from AzSLD Fingerspelling, and because every sentence is recorded by many of the same signers, our sentence-level split shares signers between the AzSLD train and test parts.
