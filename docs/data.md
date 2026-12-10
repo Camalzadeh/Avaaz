@@ -222,11 +222,16 @@ A model is an `nn.Module` with `forward(x, mask=None)` that returns logits `(B, 
 | `meta.json` | git commit, seed, start and end time, host, GPU |
 | `train_log.csv` | `epoch, train_loss, val_loss, val_acc, val_macro_f1, lr` |
 | `preds.csv` | `sample_id, split, label, pred, prob_00 … prob_31` for val (and test once, on 15 Dec) |
-| `metrics.json` | `accuracy, macro_f1, per_class{letter: {f1, support}}, pairs{…}, ece` per evaluated split |
+| `metrics.json` | `accuracy, macro_f1, classes_evaluated, top5_accuracy, by_kind, per_class{letter: {f1, support}}, pairs{…}, ece` per evaluated split |
 
 Run `python eval.py --run runs/<name>` to recompute metrics from the saved `preds.csv`.
-Macro-F1 averages all 32 classes, assigning zero F1 to absent classes. The confusion matrix
-uses true labels as rows and predictions as columns. ECE uses 15 equal-width confidence bins.
+Macro-F1 averages only classes with ground-truth examples. A class with examples and no correct
+predictions has F1 of zero. This rule also applies to validation checkpoint selection.
+Top-5 accuracy measures whether the true letter is among the five highest probabilities,
+breaking ties by class ID. Static and dynamic metrics use the true letter to select rows and
+report their accuracy, macro-F1 and support. Groups without examples report null scores.
+The confusion matrix uses true labels as rows and predictions as columns. ECE uses 15
+equal-width confidence bins.
 The report includes separate source metrics when sample IDs have a `kaggle`, `azslfs` or
 `azsld` prefix. The evaluator reads the predictions already present and preserves their
 split's training loss, seed and best epoch when those fields exist.
