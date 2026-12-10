@@ -1,5 +1,6 @@
 """Export a trained LandmarkGRU for the browser demo."""
 
+import argparse
 import json
 from pathlib import Path
 import sys
@@ -65,3 +66,20 @@ def export_run(run_dir, output_dir, *, checkpoints_dir=None):
         fixture_path.write_text(json.dumps(fixture, ensure_ascii=False) + "\n", encoding="utf-8")
         model_path.replace(output_dir / model_path.name)
         fixture_path.replace(output_dir / fixture_path.name)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run", required=True, type=Path, help="Training run containing config.yaml")
+    parser.add_argument("--checkpoints-dir", type=Path, help="Override the root containing <run>/best.pt")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "demo", help="Output directory (default: demo)")
+    args = parser.parse_args(argv)
+    try:
+        export_run(args.run, args.output_dir, checkpoints_dir=args.checkpoints_dir)
+    except (OSError, ValueError, RuntimeError) as error:
+        parser.exit(1, f"Error: {error}\n")
+    print(f"Wrote model.onnx and fixture.json to {args.output_dir}")
+
+
+if __name__ == "__main__":
+    main()
