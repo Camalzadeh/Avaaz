@@ -197,7 +197,7 @@ def build_sentence_splits(annotations, *, seed=42):
         for sentence in candidates:
             counts = sentence_letter_counts[sentence]
             gain = sum(
-                min(counts[letter], 3 - test_counts[letter])
+                max(0, min(counts[letter], 3 - test_counts[letter]))
                 for letter in eligible_letters
             )
             if gain > 0:
