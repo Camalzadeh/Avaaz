@@ -222,11 +222,16 @@ A model is an `nn.Module` with `forward(x, mask=None)` that returns logits `(B, 
 | `meta.json` | git commit, seed, start and end time, host, GPU |
 | `train_log.csv` | `epoch, train_loss, val_loss, val_acc, val_macro_f1, lr` |
 | `preds.csv` | `sample_id, split, label, pred, prob_00 … prob_31` for val (and test once, on 15 Dec) |
-| `metrics.json` | `accuracy, macro_f1, per_class{letter: {f1, support}}, pairs{…}, ece` per evaluated split |
+| `metrics.json` | `accuracy, macro_f1, classes_evaluated, top5_accuracy, by_kind, per_class{letter: {f1, support}}, pairs{…}, ece` per evaluated split |
 
 Run `python eval.py --run runs/<name>` to recompute metrics from the saved `preds.csv`.
-Macro-F1 averages all 32 classes, assigning zero F1 to absent classes. The confusion matrix
-uses true labels as rows and predictions as columns. ECE uses 15 equal-width confidence bins.
+Macro-F1 averages only classes with ground-truth examples. A class with examples and no correct
+predictions has F1 of zero. This rule also applies to validation checkpoint selection.
+Top-5 accuracy measures whether the true letter is among the five highest probabilities,
+breaking ties by class ID. Static and dynamic metrics use the true letter to select rows and
+report their accuracy, macro-F1 and support. Groups without examples report null scores.
+The confusion matrix uses true labels as rows and predictions as columns. ECE uses 15
+equal-width confidence bins.
 The report includes separate source metrics when sample IDs have a `kaggle`, `azslfs` or
 `azsld` prefix. The evaluator reads the predictions already present and preserves their
 split's training loss, seed and best epoch when those fields exist.
@@ -249,8 +254,23 @@ For full extraction, `scripts/07_landmarks_all.py --skip-existing` reuses valid
 landmark archives. Parallel workers use zero-based `--shard i/N` and write
 `landmark_report.shard-i-of-N.csv`. Run `--merge-reports N` with the same inputs
 to reconstruct the canonical `landmark_report.csv` in manifest order.
+
 ### AzSLD signers
 
 AzSLD is a single dataset, but its components were recorded by different groups of people (Alishzade & Hasanov, *Data in Brief* 58, 111230, 2025). The paper reports 43 signers in total. AzSLD Sentences was recorded by native Deaf signers: each sentence was signed by at least 18 of the 40 participants (the Zenodo record says 18 to 25 signers per sentence), in a lab with a white background and two cameras. The isolated fingerspelling samples in the paper come from more than 200 non-native volunteers collected through a Telegram bot and validated by native signers, so the two parts were most likely recorded by different people. We cannot verify this: neither our files nor the annotation JSONs contain a signer ID, and the Zenodo fingerspelling archive we use (7,359 frames) does not match the paper's count (10,864 images and 3,587 videos).
 
 Consequences: the "native test" may not be completely signer-independent from AzSLD Fingerspelling, and because every sentence is recorded by many of the same signers, our sentence-level split shares signers between the AzSLD train and test parts.
+
+## Browser model export
+
+Run `python scripts/26_export_onnx.py --run runs/<landmark_run>` with a finished
+32-class LandmarkGRU run. The script uses the run's `config.yaml` and loads
+`checkpoints/<landmark_run>/best.pt`. It writes `demo/model.onnx` and
+`demo/fixture.json`. Use `--checkpoints-dir` or `--output-dir` to override the
+respective directories.
+
+The ONNX inputs are normalized float32 landmarks `x` with shape `(1, T, 2, 21, 3)`
+and a boolean frame mask `mask` with shape `(1, T)`. Supply at least one valid frame.
+The frame count `T` may vary. The output `probabilities` has shape `(1, 32)` and follows
+the repository's alphabet order. The fixture contains the same named tensors
+as nested arrays and a `letters` array for the class order.

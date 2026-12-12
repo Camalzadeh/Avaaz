@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import confusion_matrix, f1_score
 
-from avaaz.labels import CONFUSABLE_PAIRS, LABEL_ID, LETTERS, NUM_CLASSES
+from avaaz.labels import CONFUSABLE_PAIRS, DYNAMIC, LABEL_ID, LETTERS, NUM_CLASSES, STATIC
 
 PROBABILITY_COLUMNS = [f"prob_{index:02d}" for index in range(NUM_CLASSES)]
 SPLITS = ("val", "test")
@@ -38,18 +38,44 @@ def _calibration(labels, predictions, probabilities, bins=15):
     return error, breakdown
 
 
+def macro_f1_for_present_classes(labels, predictions):
+    """Average F1 across classes with at least one ground-truth sample."""
+    return float(f1_score(labels, predictions, labels=np.unique(labels), average="macro", zero_division=0))
+
+
+def _metrics_by_kind(labels, predictions):
+    results = {}
+    for kind, letters in (("static", STATIC), ("dynamic", DYNAMIC)):
+        selected = np.isin(labels, [LABEL_ID[letter] for letter in letters])
+        actual = labels[selected]
+        predicted = predictions[selected]
+        results[kind] = {
+            "accuracy": float(np.mean(actual == predicted)) if len(actual) else None,
+            "macro_f1": macro_f1_for_present_classes(actual, predicted) if len(actual) else None,
+            "support": len(actual),
+        }
+    return results
+
+
 def classification_metrics(labels, predictions, probabilities):
     labels = np.asarray(labels)
     predictions = np.asarray(predictions)
     probabilities = np.asarray(probabilities, dtype=np.float64)
     matrix = confusion_matrix(labels, predictions, labels=range(NUM_CLASSES))
     scores = f1_score(labels, predictions, labels=range(NUM_CLASSES), average=None, zero_division=0)
+    support = matrix.sum(axis=1)
+    present = support > 0
+    # Stable sort breaks probability ties by ascending class ID.
+    top5 = np.argsort(-probabilities, axis=1, kind="stable")[:, :5]
     ece, calibration_bins = _calibration(labels, predictions, probabilities)
     return {
         "accuracy": float(np.mean(labels == predictions)),
-        "macro_f1": float(scores.mean()),
+        "macro_f1": float(scores[present].mean()),
+        "classes_evaluated": int(present.sum()),
+        "top5_accuracy": float(np.mean(np.any(top5 == labels[:, None], axis=1))),
+        "by_kind": _metrics_by_kind(labels, predictions),
         "per_class": {
-            letter: {"f1": float(scores[index]), "support": int(matrix[index].sum())}
+            letter: {"f1": float(scores[index]), "support": int(support[index])}
             for index, letter in enumerate(LETTERS)
         },
         "pairs": {
@@ -140,3 +166,7 @@ def main(argv=None):
         parser.exit(1, f"Error: {error}\n")
     print(f"Wrote evaluation metrics to {output}")
     return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

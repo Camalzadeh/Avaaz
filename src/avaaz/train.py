@@ -19,13 +19,12 @@ import numpy as np
 import pandas as pd
 import torch
 import yaml
-from sklearn.metrics import f1_score
 from torch import nn
 from torch.utils.data import DataLoader, Subset
 
 from avaaz.data.datasets import ImageDataset, collate_rgb
 from avaaz.data.landmark_sequences import LandmarkSequenceDataset, collate_landmark_sequences
-from avaaz.evaluation import PROBABILITY_COLUMNS, classification_metrics
+from avaaz.evaluation import PROBABILITY_COLUMNS, classification_metrics, macro_f1_for_present_classes
 from avaaz.labels import LABEL_ID, NUM_CLASSES, STATIC
 from avaaz.models.landmark import StaticMLP
 from avaaz.models.landmark_gru import LandmarkGRU
@@ -270,6 +269,15 @@ def run_training(
         history = saved["history"]
         start_epoch = saved["next_epoch"]
         best_macro_f1 = saved["best_macro_f1"]
+        # Older checkpoints averaged over all classes, even when some were absent.
+        if not saved.get("macro_f1_present_classes"):
+            evaluated_classes = len(set(_labels_for_dataset(val_dataset)))
+            if evaluated_classes:
+                scale = NUM_CLASSES / evaluated_classes
+                best_macro_f1 *= scale
+                for row in history:
+                    row["val_macro_f1"] *= scale
+                _write_train_log(run_dir / "train_log.csv", history)
         best_epoch = saved["best_epoch"]
         stale_epochs = saved["stale_epochs"]
         stopped_early = saved.get("stopped_early", False)
@@ -291,9 +299,7 @@ def run_training(
         targets = val_predictions["labels"]
         predictions = val_predictions["predictions"]
         val_acc = float(np.mean(np.asarray(targets) == np.asarray(predictions)))
-        val_macro_f1 = float(
-            f1_score(targets, predictions, labels=range(NUM_CLASSES), average="macro", zero_division=0)
-        )
+        val_macro_f1 = macro_f1_for_present_classes(targets, predictions)
         learning_rate = float(optimizer.param_groups[0]["lr"])
         row = {
             "epoch": epoch_index + 1,
@@ -329,6 +335,7 @@ def run_training(
             "optimizer_state_dict": optimizer.state_dict(),
             "history": history,
             "best_macro_f1": best_macro_f1,
+            "macro_f1_present_classes": True,
             "best_epoch": best_epoch,
             "stale_epochs": stale_epochs,
             "stopped_early": stop_now,
