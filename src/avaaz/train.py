@@ -20,8 +20,9 @@ import pandas as pd
 import torch
 import yaml
 from torch import nn
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import ConcatDataset, DataLoader, Subset
 
+from avaaz.data.azsld_clips import AzsldClipDataset
 from avaaz.data.datasets import ImageDataset, collate_rgb
 from avaaz.data.landmark_sequences import LandmarkSequenceDataset, collate_landmark_sequences
 from avaaz.evaluation import PROBABILITY_COLUMNS, classification_metrics, macro_f1_for_present_classes
@@ -115,6 +116,21 @@ def build_datasets(config, *, root=ROOT, seed=0, splits=("train", "val")):
     model_name = config["model"]["name"]
     data = deepcopy(config.get("data", {}))
     if model_name in {"static_mlp", "landmark_gru"}:
+        azsld_fraction = data.pop("azsld_fraction", None)
+        azsld_annotations = data.pop("azsld_annotations", "data/processed/azsld_letters.csv")
+        azsld_split_file = data.pop("azsld_split_file", "data/splits/azsld.csv")
+        azsld_landmarks_dir = data.pop("azsld_landmarks_dir", "data/landmarks/azsld")
+        if azsld_fraction is not None:
+            if (
+                isinstance(azsld_fraction, bool)
+                or not isinstance(azsld_fraction, (int, float))
+                or not np.isfinite(azsld_fraction)
+                or not 0 <= azsld_fraction <= 1
+            ):
+                raise ValueError("data.azsld_fraction must be between 0 and 1")
+            if model_name != "landmark_gru":
+                raise ValueError("data.azsld_fraction is only supported for landmark_gru")
+
         for key in ("manifest", "split_file", "landmarks_dir", "report"):
             if data.get(key) is not None:
                 data[key] = _resolve_path(data[key], root)
@@ -141,6 +157,17 @@ def build_datasets(config, *, root=ROOT, seed=0, splits=("train", "val")):
                 split: LandmarkSequenceDataset(**data, split=split, seed=seed)
                 for split in requested_splits
             }
+        if "train" in datasets and azsld_fraction is not None and float(azsld_fraction) > 0:
+            azsld_train = AzsldClipDataset(
+                _resolve_path(azsld_annotations, root),
+                _resolve_path(azsld_split_file, root),
+                _resolve_path(azsld_landmarks_dir, root),
+                split="train",
+                max_frames=int(data.get("max_frames", 64)),
+            )
+            datasets["train"] = ConcatDataset(
+                [datasets["train"], _select_azsld_recordings(azsld_train, float(azsld_fraction), seed=seed)]
+            )
         return datasets, collate_landmark_sequences
 
     for key in ("manifest", "kaggle_root", "azslfs_zip"):
@@ -391,7 +418,22 @@ def _build_optimizer(model, settings):
     return optimizers[name](model.parameters(), lr=learning_rate, weight_decay=weight_decay)
 
 
+def _select_azsld_recordings(dataset, fraction, *, seed):
+    recordings = sorted({sample[1] for sample in dataset.samples})
+    chosen_count = min(len(recordings), max(1, round(len(recordings) * fraction)))
+    rng = np.random.default_rng(seed)
+    chosen_indices = rng.choice(len(recordings), size=chosen_count, replace=False)
+    chosen_recordings = {recordings[int(index)] for index in chosen_indices}
+    selected = [index for index, sample in enumerate(dataset.samples) if sample[1] in chosen_recordings]
+    return Subset(dataset, selected)
+
+
 def _labels_for_dataset(dataset):
+    if isinstance(dataset, ConcatDataset):
+        labels = []
+        for part in dataset.datasets:
+            labels.extend(_labels_for_dataset(part))
+        return labels
     if isinstance(dataset, Subset):
         parent = _labels_for_dataset(dataset.dataset)
         return [parent[int(index)] for index in dataset.indices]
@@ -399,6 +441,8 @@ def _labels_for_dataset(dataset):
         return dataset.rows["label"].astype(int).tolist()
     if isinstance(dataset, LandmarkSequenceDataset):
         return [int(sample[1]) for sample in dataset.samples]
+    if isinstance(dataset, AzsldClipDataset):
+        return [int(sample[4]) for sample in dataset.samples]
     if hasattr(dataset, "targets"):
         return [int(value) for value in dataset.targets]
     return [int(dataset[index]["label"]) for index in range(len(dataset))]
