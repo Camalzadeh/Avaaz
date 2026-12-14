@@ -31,6 +31,19 @@ def _project_root(run_dir):
     return run_dir.parent.parent if run_dir.parent.name == "runs" else ROOT
 
 
+def best_checkpoint_path(run_dir, checkpoints_dir=None):
+    """Locate the best checkpoint using the same layout as training."""
+    run_dir = _resolve_run_dir(run_dir)
+    project_root = _project_root(run_dir)
+    if checkpoints_dir is None:
+        checkpoint_path = project_root / "checkpoints" / run_dir.name / "best.pt"
+    else:
+        checkpoint_path = Path(checkpoints_dir).expanduser() / run_dir.name / "best.pt"
+        if not checkpoint_path.is_absolute():
+            checkpoint_path = project_root / checkpoint_path
+    return checkpoint_path
+
+
 def load_run(run_dir, *, device=None, checkpoints_dir=None):
     """Build a model from a run's config and load its best checkpoint."""
     run_dir = _resolve_run_dir(run_dir)
@@ -39,13 +52,7 @@ def load_run(run_dir, *, device=None, checkpoints_dir=None):
         raise FileNotFoundError(f"Run config not found: {config_path}")
     config = _load_config(config_path)
 
-    project_root = _project_root(run_dir)
-    if checkpoints_dir is None:
-        checkpoint_path = project_root / "checkpoints" / run_dir.name / "best.pt"
-    else:
-        checkpoint_path = Path(checkpoints_dir).expanduser() / run_dir.name / "best.pt"
-        if not checkpoint_path.is_absolute():
-            checkpoint_path = project_root / checkpoint_path
+    checkpoint_path = best_checkpoint_path(run_dir, checkpoints_dir)
     if not checkpoint_path.is_file():
         raise FileNotFoundError(f"Best checkpoint not found: {checkpoint_path}")
 
