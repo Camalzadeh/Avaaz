@@ -274,3 +274,18 @@ and a boolean frame mask `mask` with shape `(1, T)`. Supply at least one valid f
 The frame count `T` may vary. The output `probabilities` has shape `(1, 32)` and follows
 the repository's alphabet order. The fixture contains the same named tensors
 as nested arrays and a `letters` array for the class order.
+
+## Kaggle-only RGB and inference efficiency
+
+Train the Kaggle-only ResNet18 with
+`python -m avaaz.train --config configs/rgb_resnet18_kaggle.yaml --run-name rgb_resnet18_kaggle_s0`.
+Use the matching seed and run-name suffix for each repeat so the results aggregator
+groups Kaggle-only runs separately from the mixed-source baseline.
+
+After training, run `python scripts/22_benchmark.py --runs runs/<run_a> runs/<run_b>`
+to write `report/tables/efficiency.csv`. Each row records the model's parameter
+count, its `best.pt` size in decimal MB, and the median CPU forward-pass time
+in milliseconds. Measurements use batch size one, one CPU thread, 20 warm-up
+passes and 100 timed passes. The table records each synthetic input shape.
+LandmarkGRU uses 32 frames, the static MLP uses one frame, and RGB models use
+one image at their configured resolution. Timing covers model inference.
