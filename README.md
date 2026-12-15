@@ -38,6 +38,11 @@ from fluent signing by native signers.
 > N. Alishzade and J. Hasanov, "AzSLD: Azerbaijani sign language dataset for fingerspelling, word, and sentence
 > translation with baseline software," *Data in Brief*, vol. 58, 111230, 2025, doi: 10.1016/j.dib.2024.111230.
 
+Download `AzSLD_Fingerspelling.zip` and `AzSLD_Sentences.zip` from the Zenodo record into `data/raw/AzSLD/`.
+Landmark extraction also needs the MediaPipe
+[Hand Landmarker model](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task)
+at `data/raw/hand_landmarker.task`. See [docs/data.md](docs/data.md) for the full data contract.
+
 ## Setup
 
 Python 3.11 or newer. PyTorch is installed from the CUDA 12.8 index, which matches the course GPU server.
@@ -70,6 +75,63 @@ tail -f logs/<job-name>-<job-id>.out
 
 See [docs/server.md](docs/server.md) for the team workflow, limits and etiquette.
 
+## Reproducing the results
+
+All commands run from the repository root on the GPU server.
+
+1. **Data pipeline** (tasks 1-8, about 8 h of CPU time for landmark extraction). It keeps the committed split
+   files and ends with `pytest -m data`:
+
+   ```bash
+   sbatch scripts/run_all.sh
+   ```
+
+2. **Headline model**, three seeds, then the results table (`report/tables/results.csv` and `results.tex`):
+
+   ```bash
+   bash slurm/seeds.sh configs/landmark_gru_big.yaml
+   python scripts/24_aggregate.py
+   ```
+
+   Any other config works the same way, for example `configs/landmark_gru.yaml` or `configs/rgb_resnet18.yaml`.
+   Runs are written to `runs/<config>_s<seed>/` (config, metrics; predictions are git-ignored).
+
+3. **Analysis** on finished runs:
+
+   ```bash
+   python scripts/25_cross_domain.py --run runs/landmark_gru_s0 --split val
+   python scripts/23_confusion_analysis.py --runs runs/landmark_gru_s0 runs/rgb_resnet18_s0
+   python scripts/22_benchmark.py --runs runs/landmark_gru_s0 runs/rgb_resnet18_s0
+   python scripts/26_export_onnx.py --run runs/landmark_gru_big_s1
+   ```
+
+The test splits are evaluated once with `python scripts/21_predict_test.py --run runs/<name>`; the script refuses
+to run a second time on the same run.
+
+## Results
+
+Validation split, mean ± standard deviation over seeds 0, 1 and 2. Test results are added after the single
+test run.
+
+| Model | Input | Classes | Macro-F1 | Accuracy | ECE |
+|---|---|---|---|---|---|
+| Small CNN (baseline, from scratch) | RGB | 32 | 0.162 ± 0.060 | 0.221 ± 0.064 | 0.075 |
+| ResNet18 (ImageNet, fine-tuned) | RGB | 32 | 0.929 ± 0.007 | 0.930 ± 0.007 | 0.109 |
+| Static MLP | landmarks | 24 static | 0.953 ± 0.004 | 0.955 ± 0.004 | 0.088 |
+| GRU 1×128 | landmark sequence | 32 | 0.930 ± 0.002 | 0.931 ± 0.002 | 0.148 |
+| GRU 1×128, no augmentation | landmark sequence | 32 | 0.927 ± 0.003 | 0.929 ± 0.003 | 0.148 |
+| GRU 1×128, no label smoothing | landmark sequence | 32 | 0.934 ± 0.002 | 0.936 ± 0.002 | 0.020 |
+| **GRU 2×256** | landmark sequence | 32 | **0.942 ± 0.005** | **0.944 ± 0.005** | 0.108 |
+| GRU 2×256, no label smoothing | landmark sequence | 32 | 0.938 ± 0.001 | 0.940 ± 0.001 | 0.013 |
+
+- ResNet18 is validated on Kaggle and AzSLD Fingerspelling frames (3,128 samples); the landmark models on Kaggle
+  only (1,896 samples). On the same 1,896 Kaggle samples ResNet18 reaches a macro-F1 of 0.898 ± 0.013.
+- The GRU makes no errors on the confusable pairs C/Ç, O/Ö, U/Ü and Ş/G, which share a hand shape and differ only
+  in motion; ResNet18 confuses Ö with O and Ç with C (see `scripts/23_confusion_analysis.py`).
+- Cross-domain, on AzSLD letter clips cut from native signers' sentences (validation, 8 letters present), the
+  Kaggle-trained GRU reaches a macro-F1 of 0.108 ± 0.022. Adding 10 % of the AzSLD training recordings
+  (`configs/landmark_gru_azsld10.yaml`) raises it to 0.547 ± 0.025 while Kaggle validation stays at 0.923.
+
 ## Repository structure
 
 ```
@@ -93,8 +155,8 @@ Avaaz/
 
 | Member | GitHub | Module |
 |---|---|---|
-| Jamalov, Humbat | [@Camalzadeh](https://github.com/Camalzadeh) | |
-| Ibrahimova, Nezrin | [@nezrinibrahimova](https://github.com/nezrinibrahimova) | |
-| Qurbanova, Sevda | [@qurbanovasevda](https://github.com/qurbanovasevda) | |
-| Rzazada, Dilara | [@Dilara898](https://github.com/Dilara898) | |
-| Shukurov, Elshan | [@elsensukurov](https://github.com/elsensukurov) | |
+| Jamalov, Humbat | [@Camalzadeh](https://github.com/Camalzadeh) | data contract and labels, data card, CI, server runs, integration |
+| Ibrahimova, Nezrin | [@nezrinibrahimova](https://github.com/nezrinibrahimova) | splits, static MLP, small CNN, training loop, test prediction, results aggregation |
+| Qurbanova, Sevda | [@qurbanovasevda](https://github.com/qurbanovasevda) | near-duplicates, landmark extraction, landmark GRU, confusion analysis |
+| Rzazada, Dilara | [@Dilara898](https://github.com/Dilara898) | AzSLD annotations and clips, domain shift, AzSLD curve, browser demo |
+| Shukurov, Elshan | [@elsensukurov](https://github.com/elsensukurov) | manifest, ResNet18 fine-tuning, evaluation metrics, ONNX export, benchmark |
