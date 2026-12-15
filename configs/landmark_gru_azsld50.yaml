@@ -9,7 +9,7 @@ data:
   noise_std: 0.01
   rotation_degrees: 10
   speed_range: [0.8, 1.25]
-  azsld_fraction: 0.1
+  azsld_fraction: 0.5
 model:
   name: landmark_gru
   hidden_size: 128
