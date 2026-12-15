@@ -12,11 +12,13 @@ Thumbs.db
 
 data/raw/*
 data/processed/*
+data/landmarks/
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 *.zip
 
 checkpoints/
+runs/*/preds.csv
 *.pt
 *.pth
 *.ckpt
