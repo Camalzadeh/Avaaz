@@ -1,0 +1,263 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{hyperref}
+
+\newcommand{\tbd}[1]{\textcolor{red}{[TBD: #1]}}
+
+\begin{document}
+
+\title{Avaaz: Landmark-Based Recognition of the Azerbaijani Sign Language Fingerspelling Alphabet}
+
+\author{
+\IEEEauthorblockN{Ibrahimova, Nezrin \quad Jamalov, Humbat \quad Qurbanova, Sevda \quad Rzazada, Dilara \quad Shukurov, Elshan}
+\IEEEauthorblockA{AI Academy, Deep Learning (DLE-AI-202), Team 11}
+}
+
+\maketitle
+
+\begin{abstract}
+Azerbaijani Sign Language (AzSL) has very little public tooling, and its fingerspelling alphabet is the part a
+signer uses for names, places and any word without a dedicated sign. We study isolated recognition of all 32
+AzSL fingerspelled letters, 8 of which are dynamic and are defined by a hand movement rather than by a static
+hand shape. Our pipeline extracts MediaPipe hand landmarks once, stores them as compact sequences, and trains
+small models on top of them: a recurrent landmark model (GRU) for all letters, a static multilayer perceptron,
+and RGB baselines (a small CNN trained from scratch and an ImageNet-pretrained ResNet18). On a letter-stratified,
+near-duplicate-aware split of the public AzSL dataset, the GRU reaches a validation macro-F1 of
+$0.930 \pm 0.002$ over three seeds, and a larger GRU reaches $0.942 \pm 0.005$; held-out test results are
+\tbd{test macro-F1, filled after the single test run on 15 Dec}. Ablations show that landmark augmentation
+changes macro-F1 by less than one standard deviation, while removing label smoothing reduces the expected
+calibration error from $0.148$ to $0.020$ without losing accuracy. A cross-domain evaluation on letter clips
+cut from the independently recorded AzSLD sentence corpus shows a collapse to $0.08$ accuracy, so in-domain
+scores do not transfer to new signers and recording conditions; adding only 10\,\% of the AzSLD training
+recordings raises it to $0.63$ while the in-domain score stays at $0.92$. A late fusion of the GRU with a
+ResNet18 reaches a validation macro-F1 of $0.960$, and the GRU makes no errors on letter pairs that differ only
+in motion. We release the full pipeline, the
+tracked runs and an in-browser ONNX demo at \url{https://github.com/Camalzadeh/Avaaz}.
+\end{abstract}
+
+\section{Introduction}
+
+Deaf and hard-of-hearing people in Azerbaijan communicate in Azerbaijani Sign Language (AzSL). Automatic
+recognition could support accessible public services and education, but AzSL is a low-resource language: there are only a few public
+datasets, no standard benchmark split, and little published work that a new system can be compared with
+\cite{mahmudova2020, hasanov2023, alishzade2025}.
+
+Fingerspelling is a natural first step. The AzSL dactyl alphabet has 32 letters, one per letter of the
+Azerbaijani alphabet. Most letters are static hand shapes, but several are dynamic: the same or a similar hand
+shape is moved along a path, so a single image is not enough to tell them apart. Mahmudova and Gurbanova
+\cite{mahmudova2020} describe each letter as a pair (hand shape, movement) and point to pairs such as
+\emph{Ç}/\emph{C}, \emph{O}/\emph{Ö} and \emph{U}/\emph{Ü} that share a hand shape and differ only in motion.
+These pairs are the main reason we model letters as sequences.
+
+The compute available to the project (one 20\,GB GPU slice shared by a five-person team) also shapes the design.
+End-to-end video models such as TimeSformer \cite{bertasius2021} are too heavy for this budget. We therefore
+follow a \emph{landmark-first} approach: hand landmarks are extracted once with MediaPipe Hands
+\cite{zhang2020mediapipe} and every later model trains on small coordinate tensors. This also makes a
+browser demo possible, because the same landmark extractor runs in JavaScript.
+
+Our contributions are:
+\begin{itemize}
+  \item a reproducible pipeline for AzSL fingerspelling: manifest, near-duplicate grouping, a letter-stratified
+        70/15/15 split, landmark extraction, training and evaluation, each step a tested script that runs
+        with one command;
+  \item a comparison of landmark models (GRU, static MLP) with RGB baselines (small CNN, pretrained ResNet18),
+        reported as mean $\pm$ standard deviation over three seeds;
+  \item ablations of augmentation, label smoothing and model size, with calibration (ECE) reported next to
+        accuracy and macro-F1;
+  \item a cross-domain test on letter clips cut from the AzSLD sentence recordings \cite{alishzade2025}, which
+        measures how far in-domain results carry to other signers and conditions, and a curve that adds a
+        growing share of AzSLD recordings to training;
+  \item an in-browser demo that runs the exported GRU with ONNX Runtime.
+\end{itemize}
+
+\section{Related Work}
+
+\textbf{Azerbaijani Sign Language.}
+Mahmudova and Gurbanova \cite{mahmudova2020} survey gesture recognition technologies for AzSL and give the
+hand-shape and movement coding of the dactyl alphabet that we use to explain the confusable letter pairs.
+Hasanov \emph{et al.} \cite{hasanov2023} build a hybrid word recognition system and a dataset for the AzSL dactyl
+alphabet. Alishzade and Hasanov \cite{alishzade2025} publish AzSLD, a larger corpus with fingerspelled sentences
+and letter-level time annotations, released under CC BY 4.0. We train on the public Kaggle AzSL dataset
+\cite{nazimzada2022} and use AzSLD only for the cross-domain evaluation.
+
+\textbf{Sign language recognition.}
+The survey of Zhang and Jiang \cite{zhang2024survey} groups deep sign language recognition into fingerspelling,
+isolated and continuous recognition, and lists RGB, depth and skeleton inputs. Two-stream networks combine
+RGB video with keypoints \cite{chen2022twostream}, and transformer models such as Signformer target
+edge devices \cite{yang2024signformer}. Akdag and Baykan \cite{akdag2024} show that signer-independent evaluation
+is much harder than random splits and that MediaPipe features help in this setting. Fingerspelling in the wild
+was studied for American Sign Language by Shi \emph{et al.} \cite{shi2018fswild}.
+
+\textbf{Landmark-based models and training choices.}
+Landmark pipelines are cheap and largely invariant to background, but they inherit the errors of the hand
+detector. Antonowicz \emph{et al.} \cite{antonowicz2025} show that removing samples with failed landmark
+detection improves word classification, and Nakamura and Jing \cite{nakamura2025} augment skeleton sequences for
+sign recognition. For static letters, metric-learning losses \cite{sadeghzadeh2022, youme2021} improve
+separation of similar hand shapes. We use a GRU \cite{cho2014gru} for sequences, a pretrained ResNet18
+\cite{he2016resnet} as the strong RGB baseline, and study label smoothing \cite{szegedy2016, muller2019}
+together with calibration measured by the expected calibration error \cite{guo2017calibration}.
+
+\section{Method}
+\tbd{Nezrin: models (static MLP, landmark GRU, big GRU, RGB CNN, ResNet18), inputs, losses.
+Sevda: landmark extraction and normalization.}
+
+\section{Experimental Setup}
+\tbd{Dilara: datasets, split, AzSLD clips. Nezrin: training setup and seeds. Elshan: metrics (macro-F1, ECE,
+top-5, per kind), efficiency.}
+
+\section{Results}
+\tbd{Nezrin: results table from final/tables/results.tex (val) and the test table after 15 Dec; ablations.
+Sevda: confusable-pair analysis. Dilara: domain-shift table. Elshan: model size and latency, ONNX.}
+
+\section{Discussion and Limitations}
+
+\tbd{Discussion paragraphs from the result owners.}
+
+\textbf{No signer identity.}
+The Kaggle dataset has no signer id, so our split is stratified by letter and keeps near-duplicate groups
+together, but it is not signer-independent. The same person can appear in train and test, so in-domain scores
+are an upper bound. The cross-domain result on AzSLD (validation accuracy $0.080 \pm 0.009$ for the GRU)
+shows the size of this gap.
+
+\textbf{Domain shift is the main open problem.}
+The AzSLD clips differ in signers, cameras, framing and signing speed, and they are cut out of continuous
+sentences, so letters are co-articulated with their neighbours. A model trained only on isolated Kaggle
+recordings does not transfer. A small amount of in-domain data helps a lot: with 10\,\% of the AzSLD training
+recordings the AzSLD validation accuracy rises from $0.08$ to $0.63$ \tbd{points 25/50/100\,\% from Dilara}.
+Signer-aware splits and co-articulation-aware augmentation are the next steps.
+
+\textbf{Partial label coverage in AzSLD.}
+The AzSLD sentence annotations contain no \emph{Ç}, \emph{G}, \emph{Ğ}, \emph{Ö} or \emph{X} tags, and the
+validation split covers only 8 letters, so the cross-domain numbers cover a subset of the alphabet and have a
+high variance.
+
+\textbf{Landmark failures.}
+Every landmark model depends on MediaPipe finding the hand. The landmark models are evaluated on the 1,896 of
+2,024 Kaggle validation samples with usable landmarks; the remaining 6\,\% have no detected hand. The same
+failure appears in the browser demo when the hand is out of frame or poorly lit.
+
+\textbf{Different inputs for RGB and landmark models.}
+The RGB models train on Kaggle images and AzSLD fingerspelling frames, while the landmark models train on
+Kaggle data only, so the two families are not trained on identical sample sets. On the 1,896 Kaggle validation samples that both
+families see, ResNet18 reaches a macro-F1 of $0.898 \pm 0.013$ against $0.930$ for the GRU. A Kaggle-only
+ResNet18 gives a matched comparison \tbd{numbers of rgb\_resnet18\_kaggle}.
+
+\textbf{Dataset licence.}
+The Kaggle dataset lists its licence as unknown. We use it for research and do not redistribute the media.
+
+\section{Conclusion}
+
+We built Avaaz, a landmark-first recognizer for the 32-letter AzSL fingerspelling alphabet that trains in minutes
+on a shared GPU slice and runs in a web browser. A GRU over MediaPipe hand landmarks reaches a validation
+macro-F1 of $0.930$, and a larger GRU $0.942$, with \tbd{test macro-F1}. The ablations show that a simple
+choice like label smoothing changes calibration far more than accuracy, which matters for a user-facing demo
+that shows confidence. Combining the GRU with a ResNet18 raises the validation macro-F1 to $0.960$, because the two models fail on
+different letters. The cross-domain experiment is the most important negative result: in-domain accuracy
+above $0.93$ falls to $0.08$ on independently recorded signers, and 10\,\% of in-domain recordings recover
+most of it ($0.63$). Future work should collect signer-annotated
+data, evaluate signer-independently, and move from isolated letters to continuous fingerspelling.
+
+\section*{Tools and Acknowledgements}
+
+We thank the AI Academy for the GPU server and the course staff for their feedback. Training ran on a
+\texttt{2g.20gb} MIG slice through Slurm. We used PyTorch, MediaPipe, OpenCV, scikit-learn, ONNX and
+ONNX Runtime, and GitHub Actions for continuous integration.
+
+\textbf{AI disclosure.} Claude (Anthropic) was used as a coding and writing assistant: drafting parts of this
+report, reviewing pull requests, writing job scripts for the final training runs on the server, and building
+the presentation slides. \tbd{every member adds their own AI use here}. All numbers come from tracked runs in
+the repository, and every author reviewed and can explain the text and the code.
+
+\begin{thebibliography}{99}
+
+\bibitem{mahmudova2020}
+R.~Sh.~Mahmudova and K.~Sh.~Gurbanova, ``The opportunities of technologies application of automatic recognition
+of gestures shown by the movement of hands,'' \emph{Problems of Information Technology}, no.~2, pp.~102--110,
+2020, doi: 10.25045/jpit.v11.i2.10.
+
+\bibitem{hasanov2023}
+J.~Hasanov, N.~Alishzade, A.~Nazimzade, S.~Dadashzade, and T.~Tahirov, ``Development of a hybrid word
+recognition system and dataset for the Azerbaijani Sign Language dactyl alphabet,'' \emph{Speech Communication},
+vol.~153, art.~102960, 2023, doi: 10.1016/j.specom.2023.102960.
+
+\bibitem{alishzade2025}
+N.~Alishzade and J.~Hasanov, ``AzSLD: Azerbaijani sign language dataset for fingerspelling, word, and sentence
+translation with baseline software,'' \emph{Data in Brief}, vol.~58, art.~111230, 2025,
+doi: 10.1016/j.dib.2024.111230.
+
+\bibitem{nazimzada2022}
+A.~Nazimzada, ``AzSL Dataset,'' Kaggle, 2022. [Online]. Available:
+\url{https://www.kaggle.com/datasets/aykhannazimzada/azsl-dataset}
+
+\bibitem{bertasius2021}
+G.~Bertasius, H.~Wang, and L.~Torresani, ``Is space-time attention all you need for video understanding?,''
+in \emph{Proc. ICML}, 2021.
+
+\bibitem{zhang2020mediapipe}
+F.~Zhang \emph{et al.}, ``MediaPipe Hands: On-device real-time hand tracking,'' arXiv:2006.10214, 2020.
+
+\bibitem{zhang2024survey}
+Y.~Zhang and X.~Jiang, ``Recent advances on deep learning for sign language recognition,'' \emph{Computer
+Modeling in Engineering \& Sciences}, vol.~139, no.~3, 2024, doi: 10.32604/cmes.2023.045731.
+
+\bibitem{chen2022twostream}
+Y.~Chen, R.~Zuo, F.~Wei, Y.~Wu, S.~Liu, and B.~Mak, ``Two-stream network for sign language recognition and
+translation,'' in \emph{Proc. NeurIPS}, 2022.
+
+\bibitem{yang2024signformer}
+E.~Yang, ``Signformer is all you need: Towards edge AI for sign language,'' arXiv:2411.12901, 2024.
+
+\bibitem{akdag2024}
+A.~Akdag and O.~K.~Baykan, ``Enhancing signer-independent recognition of isolated sign language through advanced
+deep learning techniques and feature fusion,'' \emph{Electronics}, vol.~13, no.~7, art.~1188, 2024,
+doi: 10.3390/electronics13071188.
+
+\bibitem{shi2018fswild}
+B.~Shi \emph{et al.}, ``American Sign Language fingerspelling recognition in the wild,'' in \emph{Proc. IEEE
+Spoken Language Technology Workshop (SLT)}, 2018.
+
+\bibitem{antonowicz2025}
+P.~Antonowicz, D.~Kasperek, and M.~Podpora, ``Sign language recognition---Dataset cleaning for robust word
+classification in a landmark-based approach,'' \emph{IEEE Access}, vol.~13, pp.~81877--81888, 2025,
+doi: 10.1109/ACCESS.2025.3566338.
+
+\bibitem{nakamura2025}
+Y.~Nakamura and L.~Jing, ``Skeleton-based data augmentation for sign language recognition using adversarial
+learning,'' \emph{IEEE Access}, vol.~13, pp.~15290--15300, 2025, doi: 10.1109/ACCESS.2024.3481254.
+
+\bibitem{sadeghzadeh2022}
+A.~Sadeghzadeh and M.~B.~Islam, ``Triplet loss-based convolutional neural network for static sign language
+recognition,'' in \emph{Proc. ASYU}, 2022, doi: 10.1109/ASYU56188.2022.9925490.
+
+\bibitem{youme2021}
+S.~K.~Youme \emph{et al.}, ``Generalization of Bangla sign language recognition using angular loss functions,''
+\emph{IEEE Access}, vol.~9, pp.~165351--165365, 2021, doi: 10.1109/ACCESS.2021.3134903.
+
+\bibitem{cho2014gru}
+K.~Cho \emph{et al.}, ``Learning phrase representations using RNN encoder-decoder for statistical machine
+translation,'' in \emph{Proc. EMNLP}, 2014.
+
+\bibitem{he2016resnet}
+K.~He, X.~Zhang, S.~Ren, and J.~Sun, ``Deep residual learning for image recognition,'' in \emph{Proc. CVPR},
+2016.
+
+\bibitem{szegedy2016}
+C.~Szegedy, V.~Vanhoucke, S.~Ioffe, J.~Shlens, and Z.~Wojna, ``Rethinking the Inception architecture for
+computer vision,'' in \emph{Proc. CVPR}, 2016.
+
+\bibitem{muller2019}
+R.~M\"uller, S.~Kornblith, and G.~Hinton, ``When does label smoothing help?,'' in \emph{Proc. NeurIPS}, 2019.
+
+\bibitem{guo2017calibration}
+C.~Guo, G.~Pleiss, Y.~Sun, and K.~Q.~Weinberger, ``On calibration of modern neural networks,'' in
+\emph{Proc. ICML}, 2017.
+
+\end{thebibliography}
+
+\end{document}
