@@ -96,17 +96,22 @@ All commands run from the repository root on the GPU server.
    Any other config works the same way, for example `configs/landmark_gru.yaml` or `configs/rgb_resnet18.yaml`.
    Runs are written to `runs/<config>_s<seed>/` (config, metrics; predictions are git-ignored).
 
-3. **Analysis** on finished runs:
+3. **Analysis** of all finished runs: evaluation, AzSLD cross-domain evaluation of every landmark GRU, results
+   tables, confusion matrices and the GRU + ResNet18 ensemble (`report/tables/val/`, `report/figures/val/`):
 
    ```bash
-   python scripts/25_cross_domain.py --run runs/landmark_gru_s0 --split val
-   python scripts/23_confusion_analysis.py --runs runs/landmark_gru_s0 runs/rgb_resnet18_s0
+   sbatch slurm/analysis.sh val
    python scripts/22_benchmark.py --runs runs/landmark_gru_s0 runs/rgb_resnet18_s0
    python scripts/26_export_onnx.py --run runs/landmark_gru_big_s1
    ```
 
-The test splits are evaluated once with `python scripts/21_predict_test.py --run runs/<name>`; the script refuses
-to run a second time on the same run.
+4. **Test split, once.** `slurm/test_once.sh` refuses to start while jobs are queued, a run is unfinished or any
+   run already has test predictions. It then predicts the test split for every run and repeats the analysis on it
+   (`report/tables/test/`). The job, commit and runs are recorded in `runs/TEST_RUN.txt`:
+
+   ```bash
+   bash slurm/test_once.sh
+   ```
 
 ## Results
 
