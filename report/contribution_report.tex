@@ -1,0 +1,99 @@
+\documentclass[10pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,landscape,margin=1.6cm]{geometry}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{ragged2e}
+
+\newcolumntype{P}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\begin{document}
+
+{\Large\textbf{Avaaz --- Contribution Report}}\\[2pt]
+Team 11 \textperiodcentered{} Deep Learning (DLE-AI-202) \textperiodcentered{} Track: Applied / Domain
+\textperiodcentered{} Repository: \url{https://github.com/Camalzadeh/Avaaz}
+
+The work was split into 30 numbered tasks. Each task was one pull request written by its owner and reviewed
+by another member before it was merged into the protected \texttt{main} branch. The table lists the merged
+pull requests of each member; the commit history of \texttt{main} shows the same split
+(non-merge commits: Jamalov 26, Rzazada 24, Ibrahimova 22, Shukurov 20, Qurbanova 17).
+
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabular}{P{2.3cm}P{2.6cm}P{6.0cm}P{3.5cm}P{4.0cm}P{1.6cm}P{3.2cm}}
+\toprule
+\textbf{Member} & \textbf{Module} & \textbf{Code (task, pull request)} & \textbf{Report sections} &
+\textbf{Experiments} & \textbf{Slides} & \textbf{Other} \\
+\midrule
+Ibrahimova, Nezrin & Splits, models, training &
+3 group-aware stratified split (\#5); 9 static MLP (\#7); 11 RGB dataset and small CNN (\#15);
+13 shared training loop and resume (\#17); 17 training fixes (\#20); 21 test-split prediction (\#21);
+24 results aggregation and ablation configs (\#22) &
+Results come from her modules: split, models, ablations (Sec.~III--V) &
+Ablation configurations: no augmentation, no label smoothing, big GRU & -- & Approved 3 pull requests \\
+\midrule
+Jamalov, Humbat & Data contract, CI, server runs, integration, report &
+0 data contract and labels (\#1); 5 data card and committed splits (\#9); 15 CI with a synthetic mini
+dataset (\#10, \#11); 29 integration: \texttt{run\_all.sh}, seeds, final runs, analysis, one-time test run,
+ensemble, README (\#31); report (\#32 and the final report pull request) &
+All sections (text drafted with Claude, see the AI disclosure) &
+All real-data runs on the GPU server: landmark extraction, every configuration with three seeds,
+cross-domain evaluation, late fusion, the single test run, the AzSLD training-fraction curve &
+Slide deck & Repository owner; approved 10 pull requests; bug journal of the first full run; live web demo \\
+\midrule
+Qurbanova, Sevda & Landmarks and sequence model &
+2 near-duplicate grouping (\#3); 6 MediaPipe landmark extraction (\#4); 7 full extraction and cleaning
+(\#12); 10 landmark GRU and augmentation (\#13); 20 landmark resume, sharding and Slurm (\#19);
+23 confusion matrices and confusable-pair analysis (\#27) &
+Results come from her modules: landmarks, GRU, confusable pairs (Sec.~III, V) &
+Confusion matrices and the C/Ç, O/Ö, U/Ü, \c{S}/G analysis & -- & Approved 3 pull requests \\
+\midrule
+Rzazada, Dilara & AzSLD data, domain shift, demo &
+4 AzSLD letter table and annotations (\#6, \#8); 8 AzSLD sequences (\#14); 19 sequence fixes and AzSLD
+signers (\#23); 25 AzSLD letter clips (\#26); 27 AzSLD training-fraction curve (\#28); 28 browser demo page
+(\#29) &
+Results come from her modules: AzSLD clips and domain shift (Sec.~IV, V) &
+AzSLD training-fraction curve configurations & -- & Approved 11 pull requests \\
+\midrule
+Shukurov, Elshan & Manifest, RGB, evaluation, export &
+1 dataset manifest (\#2); 12 ResNet18 fine-tuning (\#16); 14 evaluation CLI (\#18); 18 macro-F1 fix,
+top-5 and per-kind metrics (\#24); 26 ONNX export (\#25); 22 Kaggle-only ResNet18 and CPU benchmark (\#30) &
+Results come from his modules: RGB baselines, metrics, efficiency (Sec.~IV, V) &
+Matched Kaggle-only ResNet18; CPU latency and model size benchmark & -- &
+Approved 8 pull requests, including the final integration and report \\
+\bottomrule
+\end{tabular}
+
+\normalsize
+\section*{Statements}
+
+\textbf{Ibrahimova, Nezrin.} Nezrin built the group-aware split that keeps near-duplicate images in one split,
+the static MLP and small CNN baselines, the shared training loop with checkpoint resume used by every model,
+the test-split prediction script and the aggregation of results over seeds, including the ablation
+configurations.
+
+\textbf{Jamalov, Humbat.} I wrote the data contract that every task followed, the label module, the data card
+and the CI that checks every pull request. I ran the whole pipeline on the course GPU server: landmark
+extraction, every training run with three seeds, the cross-domain and ensemble analysis, the ONNX export
+for the demo, the single test run and the AzSLD curve, and I logged the bugs of the first full run so that
+each author could fix their own code. I wrote the integration scripts and README, the report and the slides,
+and deployed the web demo. I used Claude (Anthropic) as an assistant for job scripts, the report text, the
+slides and the demo, as disclosed in the report.
+
+\textbf{Qurbanova, Sevda.} Sevda wrote the near-duplicate grouping, the MediaPipe landmark extraction with its
+cleaning rules, the landmark GRU with its augmentation, the sharded Slurm extraction used on the server, and the
+confusion-matrix and confusable-pair analysis that shows the GRU's advantage on letters that differ in motion.
+
+\textbf{Rzazada, Dilara.} Dilara turned the AzSLD sentence annotations into a letter table, landmark sequences
+and letter clips, which made the cross-domain evaluation possible, wrote the AzSLD training-fraction curve
+configurations and the first browser demo page.
+
+\textbf{Shukurov, Elshan.} Elshan wrote the dataset manifest, the ResNet18 fine-tuning baseline, the
+evaluation CLI with macro-F1, top-5, per-kind metrics and calibration, the ONNX export used by the demo, and the
+Kaggle-only ResNet18 configuration with the CPU latency benchmark that makes the RGB and landmark comparison fair.
+
+\end{document}
