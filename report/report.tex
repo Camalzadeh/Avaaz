@@ -35,10 +35,10 @@ changes macro-F1 by less than one standard deviation, while removing label smoot
 calibration error from $0.148$ to $0.020$ without losing accuracy. A cross-domain evaluation on letter clips
 cut from the independently recorded AzSLD sentence corpus shows a collapse to $0.08$ accuracy, so in-domain
 scores do not transfer to new signers and recording conditions; adding only 10\,\% of the AzSLD training
-recordings raises it to $0.63$ while the in-domain score stays at $0.92$. A late fusion of the GRU with a
-ResNet18 reaches a validation macro-F1 of $0.960$, and the GRU makes no errors on letter pairs that differ only
+recordings raises it to $0.63$ while the in-domain score stays at $0.92$. A late fusion of the big GRU with a
+ResNet18 reaches a validation macro-F1 of $0.961$, and the GRU makes no errors on letter pairs that differ only
 in motion. We release the full pipeline, the
-tracked runs and an in-browser ONNX demo at \url{https://github.com/Camalzadeh/Avaaz}.
+tracked runs and an in-browser demo (\url{https://ai-academy.jamalzadeh.me/avaaz/}) at \url{https://github.com/Camalzadeh/Avaaz}.
 \end{abstract}
 
 \section{Introduction}
@@ -334,7 +334,7 @@ We built Avaaz, a landmark-first recognizer for the 32-letter AzSL fingerspellin
 on a shared GPU slice and runs in a web browser. A GRU over MediaPipe hand landmarks reaches a validation
 macro-F1 of $0.930$, and a larger GRU $0.942$, with \tbd{test macro-F1}. The ablations show that a simple
 choice like label smoothing changes calibration far more than accuracy, which matters for a user-facing demo
-that shows confidence. Combining the GRU with a ResNet18 raises the validation macro-F1 to $0.960$, because the two models fail on
+that shows confidence. Combining the GRU with a ResNet18 raises the validation macro-F1 to $0.961$, because the two models fail on
 different letters. The cross-domain experiment is the most important negative result: in-domain accuracy
 above $0.93$ falls to $0.08$ on independently recorded signers, and 10\,\% of in-domain recordings recover
 most of it ($0.63$). Future work should collect signer-annotated
