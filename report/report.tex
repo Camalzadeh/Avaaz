@@ -104,20 +104,197 @@ separation of similar hand shapes. We use a GRU \cite{cho2014gru} for sequences,
 together with calibration measured by the expected calibration error \cite{guo2017calibration}.
 
 \section{Method}
-\tbd{Nezrin: models (static MLP, landmark GRU, big GRU, RGB CNN, ResNet18), inputs, losses.
-Sevda: landmark extraction and normalization.}
+
+\textbf{Landmark extraction.}
+Every image and video is passed once through the MediaPipe Hand Landmarker \cite{zhang2020mediapipe} with up
+to two hands per frame. A frame is stored as a tensor of shape $2 \times 21 \times 3$: two hand slots
+(left and right, as reported by the detector's handedness), 21 joints and $(x, y, z)$, together with a
+presence flag and a detection score per hand. Videos are read at their native frame rate; images are
+sequences of length one.
+
+\textbf{Cleaning and normalization.}
+In videos, a hand is trusted only when its detection score is at least $0.5$. Short gaps between two trusted
+detections of the same hand are filled by linear interpolation. A video is dropped when it has fewer than two
+frames, no trusted hand, or a trusted hand in fewer than 20\,\% of its frames. Each hand is then centred at
+its wrist and divided by the distance from the wrist to its farthest joint, which removes position and
+scale but keeps orientation. Sequences longer than 64 frames are resampled in time to 64 frames.
+
+\textbf{Augmentation.}
+During training, landmark sequences receive a random in-plane rotation of up to $\pm 10^\circ$, Gaussian
+noise with $\sigma = 0.01$ on every joint except the wrist, and, for videos, a random speed change by
+resampling with a factor in $[0.8, 1.25]$.
+
+\textbf{Models.}
+The \emph{landmark GRU} flattens each frame to a 126-dimensional vector and runs a GRU \cite{cho2014gru}
+over the real frames only (padded positions are masked with packed sequences); the last hidden state goes
+through dropout ($0.2$) and a linear layer to 32 logits. The base model has one layer with 128 hidden units
+(102k parameters), the \emph{big GRU} has two layers with 256 units (698k parameters). The \emph{static MLP}
+is a single-frame baseline: two hidden layers (256 and 128 units, ReLU, dropout $0.2$) on the flattened frame,
+trained on the 24 static letters only. The two RGB baselines classify $224 \times 224$ frames: a \emph{small
+CNN} trained from scratch (three strided convolution blocks with batch normalization, 36k parameters) and an
+ImageNet-pretrained \emph{ResNet18} \cite{he2016resnet} with a new 32-way head (11.2M parameters). For a
+video they average the logits of 8 evenly spaced frames.
+
+\textbf{Loss.}
+All models are trained with cross-entropy, inverse-frequency class weights (normalized to sum to the number of
+classes, because the dynamic letters have fewer samples) and label smoothing of $0.1$ \cite{szegedy2016};
+the ablations remove augmentation, remove label smoothing, or enlarge the GRU.
+
+\textbf{Late fusion.}
+The ensemble averages the softmax probabilities of a landmark GRU and a ResNet18 with the same seed on the
+samples that both models see. It has no trainable parameters and no weights tuned on the validation set.
 
 \section{Experimental Setup}
-\tbd{Dilara: datasets, split, AzSLD clips. Nezrin: training setup and seeds. Elshan: metrics (macro-F1, ECE,
-top-5, per kind), efficiency.}
+
+\textbf{Data.}
+The Kaggle AzSL dataset \cite{nazimzada2022} contains 13,492 samples of the 32 letters: 10,948 images and
+2,544 videos (10--524 frames, median 53, mostly 30\,fps). The 8 dynamic letters (\emph{Ç, D, G, K, Ö, Ü, Y,
+Z}) are exactly the 2,544 videos; the 24 static letters are the images. The dataset has no signer identifiers.
+The AzSLD corpus \cite{alishzade2025} provides 55 fingerspelled sentences with letter-level frame ranges;
+we cut 3,008 letter clips (median 12 frames) out of these recordings. They come from other signers and
+cameras and are co-articulated with neighbouring letters, so we use them to measure domain shift.
+
+\textbf{Splits.}
+Kaggle samples are split 70/15/15 (9,444/2,024/2,024), stratified by letter, with seed 42. Near-duplicate
+images, found by a perceptual hash with Hamming distance at most 6, form groups (529 groups with more than one
+sample), and a whole group always goes to one split. AzSLD clips are split by \emph{sentence}, so all
+recordings of a sentence stay in one split (1,459/345/1,204 clips). The validation split covers only 8 of the
+32 letters. All model selection and every design choice used the validation splits; the test splits were
+evaluated once, after all runs had finished.
+
+\textbf{Training.}
+Every configuration is trained with three seeds (0, 1, 2) with Adam, weight decay $10^{-4}$ and early
+stopping on validation macro-F1. Landmark models use a learning rate of $10^{-3}$, batch size 32 (64 for the
+MLP), at most 60 epochs (100) and a patience of 12 (15). RGB models use 30 epochs, a patience of 8, and a
+learning rate of $10^{-4}$ (ResNet18, batch 8) or $10^{-3}$ (CNN, batch 64). The first ResNet18 run trained on
+Kaggle images plus AzSLD fingerspelling frames; the matched \texttt{rgb\_resnet18\_kaggle} configuration trains on
+Kaggle only. A domain-adaptation curve adds a random 10, 25, 50 or 100\,\% of the AzSLD training recordings to
+the Kaggle training set of the base GRU. Every configuration is a YAML file in \texttt{configs/}; one script
+(\texttt{scripts/run\_all.sh}) runs the whole pipeline, and the training jobs run through Slurm on a
+\texttt{2g.20gb} MIG slice. A GRU run takes a few minutes, a ResNet18 run about one hour.
+
+\textbf{Metrics.}
+The main metric is macro-F1 over the letters present in the evaluated split, because the classes are
+imbalanced. We also report accuracy, top-5 accuracy, macro-F1 separately for static and dynamic letters, and
+the expected calibration error (ECE, 15 equal-width bins) \cite{guo2017calibration}. Results are the mean and
+standard deviation over the three seeds. Landmark models are evaluated on the 1,896 of 2,024 Kaggle
+validation samples with usable landmarks; for a fair comparison the RGB models are also reported on exactly
+these samples. Model size and single-thread CPU latency (batch one, median after 20 warm-up passes) are
+measured with \texttt{scripts/22\_benchmark.py}.
 
 \section{Results}
-\tbd{Nezrin: results table from final/tables/results.tex (val) and the test table after 15 Dec; ablations.
-Sevda: confusable-pair analysis. Dilara: domain-shift table. Elshan: model size and latency, ONNX.}
+
+\begin{table}[t]
+\centering
+\caption{Kaggle validation results (1,896 samples, mean $\pm$ std over 3 seeds).
+$^\ast$Static MLP: 24 static letters, 1,522 samples.}
+\label{tab:val}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+Model & Macro-F1 & Accuracy & ECE \\
+\midrule
+Small CNN (RGB, scratch) & $0.162 \pm 0.061$ & $0.221$ & $0.075$ \\
+ResNet18 (RGB, Kaggle) & $0.896 \pm 0.008$ & $0.906$ & $0.089$ \\
+ResNet18 (RGB, + AzSLD frames) & $0.898 \pm 0.013$ & -- & -- \\
+GRU & $0.930 \pm 0.002$ & $0.931$ & $0.148$ \\
+\quad no augmentation & $0.927 \pm 0.003$ & $0.929$ & $0.148$ \\
+\quad no label smoothing & $0.934 \pm 0.002$ & $0.936$ & $0.020$ \\
+Big GRU & $\mathbf{0.942 \pm 0.005}$ & $\mathbf{0.944}$ & $0.108$ \\
+\quad no label smoothing & $0.938 \pm 0.001$ & $0.940$ & $\mathbf{0.013}$ \\
+\midrule
+GRU + ResNet18 (fusion) & $0.957$ & -- & -- \\
+Big GRU + ResNet18 (fusion) & $\mathbf{0.961 \pm 0.003}$ & -- & -- \\
+\midrule
+Static MLP$^\ast$ & $0.953 \pm 0.004$ & $0.955$ & $0.088$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Main comparison.}
+Table~\ref{tab:val} lists the validation results. The landmark GRU reaches a macro-F1 of $0.930 \pm 0.002$ and
+is better than the pretrained ResNet18 on the same samples ($0.896 \pm 0.008$), although it has about 100 times
+fewer parameters. Training ResNet18 with additional AzSLD frames does not change this ($0.898$). The small CNN
+trained from scratch does not learn the task in 30 epochs ($0.16$), which shows that pretraining is essential for
+the RGB route at this data size. The GRU is equally good on both letter kinds (dynamic $0.941$, static $0.926$).
+The static MLP reaches $0.953$, but on an easier 24-class problem, so it is not directly comparable.
+
+\textbf{Ablations.}
+Augmentation changes macro-F1 by $0.003$, which is about one standard deviation, so it does not matter on
+in-domain data. Removing label smoothing slightly improves macro-F1 and reduces the ECE more than sevenfold
+(from $0.148$ to $0.020$): with smoothing, the model is systematically under-confident. Doubling the depth and
+width of the GRU gives the largest single gain ($+0.012$).
+
+\textbf{Late fusion.}
+Averaging the probabilities of the big GRU and the Kaggle ResNet18 raises the validation macro-F1 to
+$0.961 \pm 0.003$, the best result in the study, because the two families fail on different letters.
+
+\begin{table}[t]
+\centering
+\caption{Errors between letters that share a hand shape and differ in motion (Kaggle validation, one row per
+seed: GRU / ResNet18).}
+\label{tab:pairs}
+\begin{tabular}{lcc}
+\toprule
+Seed & Ç$\to$C & Ö$\to$O \\
+\midrule
+0 & 0 / 11 & 0 / 12 \\
+1 & 0 / 16 & 0 / 10 \\
+2 & 0 / 17 & 0 / 31 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Confusable letter pairs.}
+The pairs \emph{C/Ç}, \emph{O/Ö}, \emph{U/Ü} and \emph{Ş/G} share a hand shape. The GRU makes no error between
+them in any seed, while ResNet18, which averages frame-level predictions and therefore ignores the order of
+frames, confuses \emph{Ö} with \emph{O} 10--31 times and \emph{Ç} with \emph{C} 11--17 times per seed
+(Table~\ref{tab:pairs}). This is the clearest evidence that modelling motion matters for AzSL fingerspelling.
+
+\begin{table}[t]
+\centering
+\caption{Cross-domain results on AzSLD validation clips (345 clips, 8 letters).}
+\label{tab:xd}
+\begin{tabular}{lcc}
+\toprule
+Model (trained on) & AzSLD macro-F1 & Kaggle macro-F1 \\
+\midrule
+GRU (Kaggle) & $0.108 \pm 0.022$ & $0.930$ \\
+Big GRU (Kaggle) & $0.107 \pm 0.009$ & $0.942$ \\
+GRU, no label smoothing (Kaggle) & $0.152$ & $0.934$ \\
+GRU (Kaggle + 10\,\% AzSLD) & $0.547 \pm 0.025$ & $0.923$ \\
+\tbd{25/50/100\,\% rows} & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Domain shift.}
+On the AzSLD clips the Kaggle-trained GRU collapses to a macro-F1 of $0.108$ (accuracy $0.080$), and the big GRU
+does not help ($0.107$), so the problem is the data, not the capacity (Table~\ref{tab:xd}). Adding 10\,\% of the
+AzSLD training recordings raises the AzSLD macro-F1 to $0.547$ (accuracy $0.634$) while the Kaggle score drops
+only from $0.930$ to $0.923$.
+
+\textbf{Test results.}
+\tbd{test table: GRU, big GRU, ResNet18, fusion; AzSLD test.}
+
+\textbf{Efficiency and demo.}
+\tbd{latency table from 22\_benchmark.} The big GRU is exported to ONNX (2.8\,MB) and runs in the browser with
+ONNX Runtime Web next to MediaPipe's JavaScript hand landmarker, so video never leaves the user's device. We
+reimplemented the cleaning, normalization and resampling in JavaScript and checked it against the Python
+pipeline: on 44 validation samples the browser probabilities differ by at most $8 \cdot 10^{-6}$ and the
+predicted letter is identical in all cases. The demo is online at
+\url{https://ai-academy.jamalzadeh.me/avaaz/}.
 
 \section{Discussion and Limitations}
 
-\tbd{Discussion paragraphs from the result owners.}
+\textbf{Sequence length as a shortcut.}
+While building the live demo we found that the GRU uses the number of frames as a cue for the letter kind.
+In Kaggle every static letter is an image and every dynamic letter is a video, so a single frame is classified
+as a static letter and a long sequence as a dynamic one. When the same static validation image is repeated
+8, 30 or 60 times, the big GRU predicts a dynamic letter in every case, and a single middle frame of a
+dynamic-letter video is never recognized (0 of 115). The demo therefore has two modes: single frames for
+static letters and a short recording for dynamic letters. A fix is to train static letters also as short
+sequences, for example with repeated or jittered frames.
 
 \textbf{No signer identity.}
 The Kaggle dataset has no signer id, so our split is stratified by letter and keeps near-duplicate groups
@@ -133,7 +310,7 @@ recordings the AzSLD validation accuracy rises from $0.08$ to $0.63$ \tbd{points
 Signer-aware splits and co-articulation-aware augmentation are the next steps.
 
 \textbf{Partial label coverage in AzSLD.}
-The AzSLD sentence annotations contain no \emph{Ç}, \emph{G}, \emph{Ğ}, \emph{Ö} or \emph{X} tags, and the
+The AzSLD sentence annotations contain no \emph{Ç}, \emph{G}, \emph{\u{G}}, \emph{Ö} or \emph{X} tags, and the
 validation split covers only 8 letters, so the cross-domain numbers cover a subset of the alphabet and have a
 high variance.
 
@@ -146,7 +323,7 @@ failure appears in the browser demo when the hand is out of frame or poorly lit.
 The RGB models train on Kaggle images and AzSLD fingerspelling frames, while the landmark models train on
 Kaggle data only, so the two families are not trained on identical sample sets. On the 1,896 Kaggle validation samples that both
 families see, ResNet18 reaches a macro-F1 of $0.898 \pm 0.013$ against $0.930$ for the GRU. A Kaggle-only
-ResNet18 gives a matched comparison \tbd{numbers of rgb\_resnet18\_kaggle}.
+ResNet18 gives a matched comparison and reaches $0.896 \pm 0.008$, so the gap does not come from the different training data.
 
 \textbf{Dataset licence.}
 The Kaggle dataset lists its licence as unknown. We use it for research and do not redistribute the media.
@@ -169,10 +346,10 @@ We thank the AI Academy for the GPU server and the course staff for their feedba
 \texttt{2g.20gb} MIG slice through Slurm. We used PyTorch, MediaPipe, OpenCV, scikit-learn, ONNX and
 ONNX Runtime, and GitHub Actions for continuous integration.
 
-\textbf{AI disclosure.} Claude (Anthropic) was used as a coding and writing assistant: drafting parts of this
-report, reviewing pull requests, writing job scripts for the final training runs on the server, and building
-the presentation slides. \tbd{every member adds their own AI use here}. All numbers come from tracked runs in
-the repository, and every author reviewed and can explain the text and the code.
+\textbf{AI disclosure.} Claude (Anthropic) was used as a coding and writing assistant: it drafted most of
+the text of this report from the tracked results, reviewed pull requests, wrote the job scripts for the final
+training runs on the server, built the presentation slides and the browser demo page. All numbers come from
+tracked runs in the repository; the authors checked the text against these runs and are responsible for it.
 
 \begin{thebibliography}{99}
 
