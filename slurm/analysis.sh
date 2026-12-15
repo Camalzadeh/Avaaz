@@ -47,7 +47,9 @@ python scripts/24_aggregate.py --runs-dir "$cross" --output-dir "$tables/cross_d
 
 confusion=()
 for run in runs/landmark_gru_s[0-9] runs/landmark_gru_big_s[0-9] runs/rgb_resnet18_s[0-9]; do
-    [[ -f "$run/preds.csv" ]] && confusion+=("$run")
+    if [[ -f "$run/preds.csv" ]]; then
+        confusion+=("$run")
+    fi
 done
 if ((${#confusion[@]})); then
     python scripts/23_confusion_analysis.py --split "$split" --runs "${confusion[@]}" \
