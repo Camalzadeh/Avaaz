@@ -115,27 +115,70 @@ All commands run from the repository root on the GPU server.
 
 ## Results
 
-Validation split, mean ± standard deviation over seeds 0, 1 and 2. Test results are added after the single
-test run.
+Mean ± standard deviation over seeds 0, 1 and 2. Full tables: `report/tables/val/` and `report/tables/test/`;
+the paper is `report/report.pdf`.
+
+### Validation
 
 | Model | Input | Classes | Macro-F1 | Accuracy | ECE |
 |---|---|---|---|---|---|
 | Small CNN (baseline, from scratch) | RGB | 32 | 0.162 ± 0.060 | 0.221 ± 0.064 | 0.075 |
 | ResNet18 (ImageNet, fine-tuned) | RGB | 32 | 0.929 ± 0.007 | 0.930 ± 0.007 | 0.109 |
 | Static MLP | landmarks | 24 static | 0.953 ± 0.004 | 0.955 ± 0.004 | 0.088 |
-| GRU 1×128 | landmark sequence | 32 | 0.930 ± 0.002 | 0.931 ± 0.002 | 0.148 |
+| GRU 1×128 | landmark sequence | 32 | 0.929 ± 0.002 | 0.931 ± 0.002 | 0.148 |
 | GRU 1×128, no augmentation | landmark sequence | 32 | 0.927 ± 0.003 | 0.929 ± 0.003 | 0.148 |
 | GRU 1×128, no label smoothing | landmark sequence | 32 | 0.934 ± 0.002 | 0.936 ± 0.002 | 0.020 |
 | **GRU 2×256** | landmark sequence | 32 | **0.942 ± 0.005** | **0.944 ± 0.005** | 0.108 |
 | GRU 2×256, no label smoothing | landmark sequence | 32 | 0.938 ± 0.001 | 0.940 ± 0.001 | 0.013 |
 
 - ResNet18 is validated on Kaggle and AzSLD Fingerspelling frames (3,128 samples); the landmark models on Kaggle
-  only (1,896 samples). On the same 1,896 Kaggle samples ResNet18 reaches a macro-F1 of 0.898 ± 0.013.
+  only (1,896 samples). On the same 1,896 Kaggle samples ResNet18 reaches a macro-F1 of 0.898 ± 0.013, the
+  Kaggle-only ResNet18 (`configs/rgb_resnet18_kaggle.yaml`) 0.903 ± 0.008.
+- Late fusion (averaged probabilities) of the GRU 2×256 and the Kaggle-only ResNet18 reaches 0.961 ± 0.003
+  (`report/tables/val/ensemble.csv`).
 - The GRU makes no errors on the confusable pairs C/Ç, O/Ö, U/Ü and Ş/G, which share a hand shape and differ only
   in motion; ResNet18 confuses Ö with O and Ç with C (see `scripts/23_confusion_analysis.py`).
 - Cross-domain, on AzSLD letter clips cut from native signers' sentences (validation, 8 letters present), the
   Kaggle-trained GRU reaches a macro-F1 of 0.108 ± 0.022. Adding 10 % of the AzSLD training recordings
-  (`configs/landmark_gru_azsld10.yaml`) raises it to 0.547 ± 0.025 while Kaggle validation stays at 0.923.
+  (`configs/landmark_gru_azsld10.yaml`) raises it to 0.547 ± 0.025 while Kaggle validation stays at 0.923;
+  25, 50 and 100 % give 0.735 ± 0.007, 0.763 ± 0.015 and 0.794 ± 0.006 (Kaggle 0.922–0.926). The 25–100 % runs
+  were trained after the test run and have validation results only.
+
+### Test (run once)
+
+`slurm/test_once.sh`, job 192, 15 Dec 2026, commit `f41bc73`, 30 runs (`runs/TEST_RUN.txt`). Kaggle test,
+1,918 of 2,024 samples with usable landmarks; RGB models on the same samples.
+
+| Model | Macro-F1 | Accuracy | ECE |
+|---|---|---|---|
+| ResNet18, Kaggle only | 0.894 ± 0.004 | 0.904 ± 0.004 | – |
+| ResNet18, Kaggle + AzSLD frames | 0.888 ± 0.004 | 0.899 ± 0.004 | – |
+| GRU 1×128 | 0.923 ± 0.007 | 0.925 ± 0.007 | 0.150 |
+| GRU 1×128, no augmentation | 0.924 ± 0.005 | 0.927 ± 0.005 | 0.154 |
+| GRU 1×128, no label smoothing | 0.929 ± 0.008 | 0.932 ± 0.008 | 0.026 |
+| **GRU 2×256** | **0.939 ± 0.009** | **0.941 ± 0.008** | 0.111 |
+| GRU 2×256, no label smoothing | 0.930 ± 0.006 | 0.932 ± 0.005 | 0.013 |
+| GRU 1×128 + ResNet18 (fusion) | 0.956 ± 0.003 | 0.958 ± 0.003 | – |
+| **GRU 2×256 + ResNet18 (fusion)** | **0.959 ± 0.003** | **0.961 ± 0.003** | – |
+| Static MLP (24 static letters) | 0.943 ± 0.003 | 0.945 ± 0.002 | 0.082 |
+| Small CNN (all 3,128 test samples) | 0.164 ± 0.053 | 0.230 ± 0.056 | 0.083 |
+
+- On the confusable pairs the GRU models again make no error; ResNet18 labels Ç as C 16–21, Ö as O 10–23 and
+  Ü as U 7–12 times per seed (`report/tables/test/confusable_pairs.csv`).
+- AzSLD test clips (1,204 clips, 26 letters): Kaggle-trained GRU 0.106 ± 0.024, GRU with 10 % AzSLD
+  0.245 ± 0.019 (`report/tables/test/cross_domain/`).
+
+### Efficiency
+
+`scripts/22_benchmark.py`, single-thread CPU on the server, batch one (landmarks: 32 frames, RGB: 224×224).
+
+| Model | Parameters | Size | Latency |
+|---|---|---|---|
+| Static MLP | 69.5k | 0.28 MB | 0.05 ms |
+| GRU 1×128 | 102k | 0.41 MB | 0.85 ms |
+| GRU 2×256 | 698k | 2.79 MB | 2.71 ms |
+| Small CNN | 36.1k | 0.15 MB | 1.40 ms |
+| ResNet18 | 11.2M | 44.9 MB | 49.0 ms |
 
 ## Repository structure
 
