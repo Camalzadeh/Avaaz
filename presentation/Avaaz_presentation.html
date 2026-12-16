@@ -507,10 +507,10 @@ html.still #scan{display:none}
 
 <!-- ================= S7 ================= -->
 <section class="slide" id="s7" data-name="Nəticələr" data-who="Nezrin" data-t="75" data-amb="500 500 1600 400"
- data-notes="Hər modeli üç dəfə, fərqli seed-lərlə öyrətdik ki, nəticə təsadüfi olmasın. Hər iki model eyni Kaggle datası ilə öyrədilib və eyni nümunələrdə yoxlanıb. Əsas metrikimiz macro-F1-dir, çünki hərflərin nümunə sayı fərqlidir. GRU 93.0, ResNet18 89.6: GRU həm daha dəqiqdir, həm də təxminən 110 dəfə kiçikdir: 100 min parametr, ResNet18-də isə 11 milyon. Sağdakı hər kvadrat 100 min parametrdir. GRU-nun nəticəsi seed-dən asılı olaraq cəmi 0.2 dəyişir, yəni stabildir. (Baseline soruşulsa: sıfırdan öyrədilmiş kiçik CNN 16 F1-də qaldı, yəni pretrain olmadan şəkil yolu işləmir.)">
+ data-notes="Hər modeli üç dəfə, fərqli seed-lərlə öyrətdik ki, nəticə təsadüfi olmasın. Hər iki model eyni Kaggle datası ilə öyrədilib və eyni nümunələrdə yoxlanıb. Əsas metrikimiz macro-F1-dir, çünki hərflərin nümunə sayı fərqlidir. Burada test nəticələri var: test dəstinə yalnız bir dəfə, sonda baxdıq. GRU 92.3, ResNet18 89.4: GRU həm daha dəqiqdir, həm də təxminən 110 dəfə kiçikdir: 100 min parametr, ResNet18-də isə 11 milyon. Sağdakı hər kvadrat 100 min parametrdir. Validation-da da eyni mənzərə idi: 92.9 və 90.3. Böyük GRU testdə 93.9-a çatır. (Baseline soruşulsa: sıfırdan öyrədilmiş kiçik CNN 16 F1-də qaldı, yəni pretrain olmadan şəkil yolu işləmir.)">
 <div class="kick" data-a="fade">06 <i></i><b>NƏTİCƏLƏR</b></div>
 <h2 class="h">Daha dəqiq və <span class="g">110 dəfə kiçik</span></h2>
-<div class="lab" style="left:120px;top:262px" data-a="fade" data-d="300">MACRO-F1 · VALIDATION · 3 RUN ORTASI ± STD</div>
+<div class="lab" style="left:120px;top:262px" data-a="fade" data-d="300">MACRO-F1 · TEST (BİR DƏFƏ) · 3 RUN ORTASI ± STD</div>
 <div class="bars"></div>
 <div class="vr" data-a="fade" data-d="500"></div>
 <div class="lab" style="left:1160px;top:262px" data-a="fade" data-d="500">MODEL ÖLÇÜSÜ · PARAMETR</div>
@@ -519,7 +519,7 @@ html.still #scan{display:none}
   <div class="ur" data-a="up" data-d="800"><div class="who"><b><span class="dot o"></span>ResNet18</b><span>11.2 M</span></div><div class="sq o" id="s7sq"></div></div>
 </div>
 <div class="key" data-a="fade" data-d="1600">1 kvadrat ≈ 102 K parametr</div>
-<div class="fn" data-a="fade" data-d="1600">Validation, 3 seed. Hər iki model yalnız Kaggle datası ilə öyrədilib və eyni 1 896 nümunədə (əli tapılan) yoxlanıb.</div>
+<div class="fn" data-a="fade" data-d="1600">Test, 3 seed. Hər iki model yalnız Kaggle datası ilə öyrədilib və eyni 1 918 nümunədə (əli tapılan) yoxlanıb. Validation: 92.9 və 90.3.</div>
 </section>
 
 <!-- ================= S8 ================= -->
@@ -545,12 +545,12 @@ html.still #scan{display:none}
 
 <!-- ================= S9 ================= -->
 <section class="slide" id="s9" data-name="Hərf-hərf" data-who="Nezrin" data-t="60" data-amb="1500 400 400 900"
- data-notes="Hər hərfə ayrıca baxdıq. Mavi xanalarda GRU qalib gəlir, narıncı xanalarda ResNet18. GRU hərəkətli və dairəvi formalarda güclüdür: O, Ö, U. ResNet18 isə barmaqların incə detallarında: P, M, T, F. Yəni iki model fərqli hərflərdə səhv edir. Ona görə ikisinin ehtimallarını ortaladıq, heç bir əlavə öyrətmə olmadan: validation-da macro-F1 0.961 oldu, bu, layihədəki ən yaxşı nəticədir.">
+ data-notes="Hər hərfə ayrıca baxdıq. Mavi xanalarda GRU qalib gəlir, narıncı xanalarda ResNet18. GRU hərəkətli və dairəvi formalarda güclüdür: O, Ö, U. ResNet18 isə barmaqların incə detallarında: P, M, T, F. Yəni iki model fərqli hərflərdə səhv edir. Ona görə ikisinin ehtimallarını ortaladıq, heç bir əlavə öyrətmə olmadan, böyük GRU ilə: validation-da macro-F1 0.961, testdə 0.959 oldu, bu, layihədəki ən yaxşı nəticədir.">
 <div class="kick" data-a="fade">08 <i></i><b>HƏRF-HƏRF</b></div>
 <h2 class="h">Hər modelin <span class="g">güclü tərəfi</span> var</h2>
 <div class="legend" data-a="fade" data-d="300"><span><i class="dot b"></i>GRU yaxşıdır</span><span><i class="dot o"></i>ResNet18 yaxşıdır</span><span><i class="dot g"></i>fərq &lt; 0.01</span></div>
 <div class="grid"></div>
-<div class="ins" data-a="up" data-d="1500"><span><b>GRU:</b> hərəkətli və dairəvi formalar (O, Ö, U) · <b>ResNet18:</b> incə barmaq detalları (P, M, T, F)</span><span class="arrow">Birləşdirdik: F1 0.961, ən yaxşı nəticə</span></div>
+<div class="ins" data-a="up" data-d="1500"><span><b>GRU:</b> hərəkətli və dairəvi formalar (O, Ö, U) · <b>ResNet18:</b> incə barmaq detalları (P, M, T, F)</span><span class="arrow">Birləşdirdik: testdə F1 0.959</span></div>
 <div class="fn" data-a="fade" data-d="1700">F1 balı, validation, 3 run ortası.</div>
 </section>
 
@@ -580,13 +580,13 @@ html.still #scan{display:none}
 
 <!-- ================= S11 ================= -->
 <section class="slide" id="s11" data-name="Məhdudiyyətlər" data-who="Humbat" data-t="75" data-amb="300 300 1600 900"
- data-notes="Modelimizin zəif tərəflərini də açıq deyirik. Birincisi, kamera bəzi kadrlarda əli tapmır: validation-da 6.3 faiz. Bunları səhv saysaq, GRU təxminən 87 faiz olur. İkincisi, ən vacib mənfi nəticəmiz: başqa işarəçilərin real cümlələrindən kəsilmiş AzSLD kliplərində model 8 faizə düşür. Böyük model də kömək etmir, yəni problem modeldə yox, datadadır. AzSLD yazılarının cəmi 10 faizini train-ə əlavə edəndə 63 faizə qalxır, Kaggle nəticəsi isə demək olar dəyişmir. Üçüncüsü, Kaggle datasetində işarəçi məlumatı yoxdur, eyni adam həm train, həm val-da ola bilər. Dördüncüsü, test dəstinə yalnız bir dəfə, sonda baxırıq. Və bir proses qeydi: tam data ilə serverdəki ilk run-da 19 problem tapdıq, hər birini kodun müəllifi özü düzəltdi.">
+ data-notes="Modelimizin zəif tərəflərini də açıq deyirik. Birincisi, kamera bəzi kadrlarda əli tapmır: validation-da 6.3 faiz. Bunları səhv saysaq, GRU təxminən 87 faiz olur. İkincisi, ən vacib mənfi nəticəmiz: başqa işarəçilərin real cümlələrindən kəsilmiş AzSLD kliplərində model 8 faizə düşür. Böyük model də kömək etmir, yəni problem modeldə yox, datadadır. AzSLD yazılarının cəmi 10 faizini train-ə əlavə edəndə 63 faizə qalxır, hamısını əlavə edəndə 89 faizə, Kaggle nəticəsi isə demək olar dəyişmir. Üçüncüsü, Kaggle datasetində işarəçi məlumatı yoxdur, eyni adam həm train, həm val-da ola bilər. Dördüncüsü, test dəstinə yalnız bir dəfə, sonda baxdıq: 15 dekabrda, 30 run birlikdə. Və bir proses qeydi: tam data ilə serverdəki ilk run-da 19 problem tapdıq, hər birini kodun müəllifi özü düzəltdi.">
 <div class="kick" data-a="fade">10 <i></i><b>MƏHDUDİYYƏTLƏR</b></div>
 <h2 class="h">Dürüst olaq: <span class="o">hələ nə çatmır</span></h2>
 <div class="card lc" style="left:120px;top:262px" data-a="up" data-d="300"><div class="num">6.3%</div><small>val nümunəsi</small><h3>Əl tapılmayanda</h3><p>MediaPipe bəzi kadrlarda əli tapmır. Bunları səhv saysaq, GRU ≈ 87%.</p></div>
-<div class="card lc" style="left:980px;top:262px" data-a="up" data-d="420"><div class="num">8→63%</div><small>AzSLD dəqiqliyi</small><h3>Başqa işarəçilər</h3><p>Real cümlələrdən kəsilmiş kliplərdə model çökür. AzSLD-nin 10%-ini train-ə əlavə edəndə 63%.</p></div>
+<div class="card lc" style="left:980px;top:262px" data-a="up" data-d="420"><div class="num">8→63%</div><small>AzSLD dəqiqliyi</small><h3>Başqa işarəçilər</h3><p>Real cümlələrdən kəsilmiş kliplərdə model çökür. AzSLD-nin 10%-i ilə 63%, hamısı ilə 89%.</p></div>
 <div class="card lc" style="left:120px;top:550px" data-a="up" data-d="540"><div class="num">ID yox</div><small>Kaggle-da</small><h3>İşarəçilər</h3><p>Eyni adam həm train, həm val dəstəsində ola bilər. Nəticə bir qədər yüksək görünə bilər.</p></div>
-<div class="card lc" style="left:980px;top:550px" data-a="up" data-d="660"><div class="num">1 dəfə</div><small>test dəstinə baxış</small><h3>Test dəsti</h3><p>Test dəstinə yalnız sonda, bir dəfə baxırıq ki, model ona uyğunlaşdırılmasın.</p></div>
+<div class="card lc" style="left:980px;top:550px" data-a="up" data-d="660"><div class="num">1 dəfə</div><small>test dəstinə baxış</small><h3>Test dəsti</h3><p>Test dəstinə yalnız sonda, bir dəfə baxdıq (15 dek). Nəticə validation-dan ən çox 0.01 aşağıdır.</p></div>
 <div class="found" data-a="up" data-d="900"><div class="num"><span data-count>19</span></div><p>problem tam data ilə serverdəki ilk run-da tapıldı.<br><span style="color:var(--ink2);font-weight:500">Hər birini kodun müəllifi özü düzəltdi.</span></p></div>
 </section>
 
@@ -621,8 +621,8 @@ html.still #scan{display:none}
 /* ---------- data used by charts (update after final test run) ---------- */
 window.DATA = {
   acc: [
-    { key: 'gru', name: 'GRU', sub: 'skelet', mean: 92.95, std: 0.24 },
-    { key: 'res', name: 'ResNet18', sub: 'şəkil', mean: 89.57, std: 0.75 }
+    { key: 'gru', name: 'GRU', sub: 'skelet', mean: 92.34, std: 0.68 },
+    { key: 'res', name: 'ResNet18', sub: 'şəkil', mean: 89.42, std: 0.42 }
   ],
   paramsRatio: 109,
   f1: {
