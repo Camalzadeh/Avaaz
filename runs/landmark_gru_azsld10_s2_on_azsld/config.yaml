@@ -1,0 +1,30 @@
+seed: 2
+data:
+  source: azsld
+  manifest: data/processed/manifest.csv
+  split_file: /data/teams/team11/Avaaz/data/splits/azsld.csv
+  landmarks_dir: /data/teams/team11/Avaaz/data/landmarks/azsld
+  report: data/processed/landmark_report.csv
+  max_frames: 64
+  noise_std: 0.01
+  rotation_degrees: 10
+  speed_range:
+  - 0.8
+  - 1.25
+  azsld_fraction: 0.1
+  annotations: /data/teams/team11/Avaaz/data/processed/azsld_letters.csv
+model:
+  name: landmark_gru
+  hidden_size: 128
+  num_layers: 1
+  num_classes: 32
+  dropout: 0.2
+train:
+  optimizer: Adam
+  learning_rate: 0.001
+  batch_size: 32
+  epochs: 60
+  weight_decay: 0.0001
+  label_smoothing: 0.1
+  early_stopping_patience: 12
+source_run: /data/teams/team11/Avaaz/runs/landmark_gru_azsld10_s2
