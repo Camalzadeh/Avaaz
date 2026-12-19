@@ -46,7 +46,7 @@ open problem. Code, tracked runs and an in-browser demo are available at
 \section{Introduction}
 
 Deaf and hard-of-hearing people in Azerbaijan communicate in Azerbaijani Sign Language (AzSL). Automatic
-recognition could support accessible public services and education, but AzSL is a low-resource language: there are only a few public
+recognition could support accessible public services and education \cite{alishzade2026community}, but AzSL is a low-resource language: there are only a few public
 datasets, no standard benchmark split, and little published work that a new system can be compared with
 \cite{mahmudova2020, hasanov2023, alishzade2025}.
 
@@ -90,7 +90,10 @@ letter pairs.
 Hasanov \emph{et al.} \cite{hasanov2023} build a hybrid word recognition system and a dataset for the AzSL dactyl
 alphabet. Alishzade and Hasanov \cite{alishzade2025} publish AzSLD, a larger corpus of isolated fingerspelling, words and
 sentences under CC BY 4.0, in which the sentence videos carry frame-aligned labels for each word or fingerspelled
-letter. We train on the public Kaggle AzSL dataset
+letter. Alishzade \emph{et al.} \cite{alishzade2026community} describe a protocol for collecting and annotating AzSL
+data together with the Deaf community, and Alishzade and Abdullayeva \cite{alishzade2025pci} compare a recurrent
+(ConvLSTM) and an attention-based (Transformer) model for isolated sign recognition on AzSLD.
+We train on the public Kaggle AzSL dataset
 \cite{nazimzada2022} and use AzSLD only for the cross-domain evaluation.
 
 \textbf{Sign language recognition.}
@@ -434,8 +437,8 @@ letters, their late fusion is the strongest system in the study. The ablations s
 changes calibration far more than accuracy, which matters for a demo that shows its confidence to the user.
 The cross-domain experiment is the most important negative result: in-domain accuracy above $0.93$ falls to
 $0.08$ on independently recorded signers. In-domain recordings recover much of the gap on validation, but the 10\,\% model
-recovers far less on the larger AzSLD test split. Future work should collect signer-annotated data, evaluate
-signer-independently, and move from isolated letters to continuous fingerspelling.
+recovers far less on the larger AzSLD test split. Future work should collect signer-annotated data together with the Deaf community, following a protocol such as
+\cite{alishzade2026community}, evaluate signer-independently, and move from isolated letters to continuous fingerspelling.
 
 \section*{Author Contributions}
 
@@ -463,6 +466,13 @@ the repository, and the authors are responsible for the content.
 
 \begin{thebibliography}{99}
 
+\bibitem{alishzade2026community}
+N.~Alishzade, L.~Ibadullayeva, R.~Iskandarli, J.~Babayev, and H.~Jamalov, ``A community-driven dataset and protocol
+for Azerbaijani sign language recognition: Advancing digital inclusion through human-centered AI,'' in
+\emph{Artificial Intelligence for Digital Transformations (AIDT 2026)}, ser. Communications in Computer and
+Information Science, vol.~3023. Cham, Switzerland: Springer, 2026, pp.~423--438,
+doi: 10.1007/978-3-032-31319-5\_28.
+
 \bibitem{mahmudova2020}
 R.~Sh.~Mahmudova and K.~Sh.~Gurbanova, ``The opportunities of technologies application of automatic recognition
 of gestures shown by the movement of hands,'' \emph{Problems of Information Technology}, vol.~11, no.~2,
@@ -477,6 +487,11 @@ vol.~153, art.~102960, 2023, doi: 10.1016/j.specom.2023.102960.
 N.~Alishzade and J.~Hasanov, ``AzSLD: Azerbaijani sign language dataset for fingerspelling, word, and sentence
 translation with baseline software,'' \emph{Data in Brief}, vol.~58, art.~111230, 2025,
 doi: 10.1016/j.dib.2024.111230.
+
+\bibitem{alishzade2025pci}
+N.~Alishzade and G.~Abdullayeva, ``A comparative analysis of recurrent and attention architectures for isolated
+sign language recognition,'' in \emph{Proc. 6th Int. Conf. Problems of Cybernetics and Informatics (PCI)}, Baku,
+Azerbaijan, 2025, doi: 10.1109/PCI66488.2025.11219827.
 
 \bibitem{nazimzada2022}
 A.~Nazimzada, ``AzSL Dataset,'' Kaggle, 2022. [Online]. Available:
