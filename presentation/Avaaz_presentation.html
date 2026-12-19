@@ -559,14 +559,14 @@ html.still #scan{display:none}
 
 <!-- ================= S10 ================= -->
 <section class="slide" id="s10" data-name="Brauzerdə" data-who="Dilara" data-t="70" data-amb="1300 500 200 300" data-still="12.6"
- data-notes="Saytda böyük GRU işləyir: cəmi 2.8 megabayt, telefonla çəkilmiş bir şəkil boyda. 64 kadrlıq bir proqnoz adi noutbuk prosessorunda 3 millisaniyə çəkir. Ona görə onu birbaşa brauzerdə işlədirik: kamera, MediaPipe, GRU, hərf. Video heç bir serverə getmir, hər şey istifadəçinin cihazında qalır. Brauzerdəki hesablamanı Python ilə yoxladıq: 44 nümunədə fərq milyonda 8-dən azdır. Demo açıqdır: ai-academy.jamalzadeh.me/avaaz. İndi canlı göstərək.">
+ data-notes="Saytda böyük GRU işləyir: cəmi 2.8 megabayt, telefonla çəkilmiş bir şəkil boyda. Bir proqnoz bir CPU nüvəsində cəmi 2.7 millisaniyə çəkir. Ona görə onu birbaşa brauzerdə işlədirik: kamera, MediaPipe, GRU, hərf. Video heç bir serverə getmir, hər şey istifadəçinin cihazında qalır. Brauzerdəki hesablamanı Python ilə yoxladıq: 44 nümunədə fərq milyonda 8-dən azdır. Demo açıqdır: ai-academy.jamalzadeh.me/avaaz. İndi canlı göstərək.">
 <div class="kick" data-a="fade">09 <i></i><b>MƏHSUL</b></div>
 <h2 class="h">Telefon şəklindən <span class="g">yüngül</span></h2>
 <div class="kpi" style="top:270px" data-a="up" data-d="300"><div class="num gw"><span data-count>2.8</span><small>MB</small></div><p>saytdakı GRU modelinin ölçüsü</p></div>
-<div class="kpi" style="top:740px" data-a="up" data-d="500"><div class="num gw"><span data-count>3.1</span><small>ms</small></div><p>bir proqnoz (64 kadr), adi noutbuk CPU-su</p></div>
+<div class="kpi" style="top:740px" data-a="up" data-d="500"><div class="num gw"><span data-count>2.7</span><small>ms</small></div><p>bir proqnoz, bir CPU nüvəsi</p></div>
 <div class="cmp" data-a="fade" data-d="700">
   <div class="r"><span class="nm">GRU</span><span class="bar" style="width:26px;background:var(--gru)" data-a="grow" data-d="900"></span><span>2.8 MB</span></div>
-  <div class="r"><span class="nm">ResNet18</span><span class="bar" style="width:420px;background:var(--res)" data-a="grow" data-d="1000"></span><span>44.8 MB</span></div>
+  <div class="r"><span class="nm">ResNet18</span><span class="bar" style="width:420px;background:var(--res)" data-a="grow" data-d="1000"></span><span>44.9 MB</span></div>
 </div>
 <div class="browser" data-a="right" data-d="400">
   <div class="bar-top"><i></i><i></i><i></i><div class="url"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8B94A8" stroke-width="2.2"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg><b>avaaz</b> · demo</div></div>
@@ -574,11 +574,11 @@ html.still #scan{display:none}
   <div class="side">
     <h5>PIPELINE</h5>
     <div class="flow"><span data-f="0">① Kamera</span><span data-f="1">② MediaPipe</span><span data-f="2">③ GRU</span><span data-f="3">④ Hərf</span></div>
-    <div class="lat">model: <b>3.1 ms</b><br>ölçü: <b>2.8 MB</b></div>
+    <div class="lat">model: <b>2.7 ms</b><br>ölçü: <b>2.8 MB</b></div>
   </div>
   <div class="out"><small>Tanınan söz</small><div class="txt"><span class="typed"></span><i></i></div><div class="priv"><span class="dot" style="background:var(--ok);width:9px;height:9px"></span>video cihazdan çıxmır</div></div>
 </div>
-<div class="fn" data-a="fade" data-d="1500" style="right:1100px">Ölçmə: noutbuk CPU, 1 thread, ONNX Runtime, yalnız model (MediaPipe daxil deyil). Canlı: ai-academy.jamalzadeh.me/avaaz</div>
+<div class="fn" data-a="fade" data-d="1500" style="right:1100px">Ölçmə: server CPU, 1 thread, 32 kadr, yalnız model (MediaPipe daxil deyil); paper, Cədvəl V. Canlı: ai-academy.jamalzadeh.me/avaaz</div>
 </section>
 
 <!-- ================= S11 ================= -->

@@ -20,7 +20,8 @@ Team 11 \textperiodcentered{} Deep Learning (DLE-AI-202) \textperiodcentered{} T
 The work was split into 30 numbered tasks. Each task was one pull request written by its owner and reviewed
 by another member before it was merged into the protected \texttt{main} branch. The table lists the merged
 pull requests of each member; the commit history of \texttt{main} shows the same split
-(non-merge commits: Jamalov 26, Rzazada 24, Ibrahimova 22, Shukurov 20, Qurbanova 17).
+(non-merge commits at the tag \texttt{v1.0-final}: Jamalov 40, Rzazada 24, Ibrahimova 22, Shukurov 20,
+Qurbanova 17).
 
 \renewcommand{\arraystretch}{1.25}
 \small
@@ -40,7 +41,7 @@ Jamalov, Humbat & Data contract, CI, server runs, integration, report &
 0 data contract and labels (\#1); 5 data card and committed splits (\#9); 15 CI with a synthetic mini
 dataset (\#10, \#11); 29 integration: \texttt{run\_all.sh}, seeds, final runs, analysis, one-time test run,
 ensemble, README (\#31); report (\#32 and the final report pull request) &
-All sections (text drafted with Claude, see the AI disclosure) &
+All sections, with AI assistance (see the AI disclosure) &
 All real-data runs on the GPU server: landmark extraction, every configuration with three seeds,
 cross-domain evaluation, late fusion, the single test run, the AzSLD training-fraction curve &
 Slide deck & Repository owner; approved 10 pull requests; bug journal of the first full run; live web demo \\
@@ -81,8 +82,8 @@ and the CI that checks every pull request. I ran the whole pipeline on the cours
 extraction, every training run with three seeds, the cross-domain and ensemble analysis, the ONNX export
 for the demo, the single test run and the AzSLD curve, and I logged the bugs of the first full run so that
 each author could fix their own code. I wrote the integration scripts and README, the report and the slides,
-and deployed the web demo. I used Claude (Anthropic) as an assistant for job scripts, the report text, the
-slides and the demo, as disclosed in the report.
+and deployed the web demo. I used Claude (Anthropic) as an AI assistant for writing and
+code, as disclosed in the report.
 
 \textbf{Qurbanova, Sevda.} Sevda wrote the near-duplicate grouping, the MediaPipe landmark extraction with its
 cleaning rules, the landmark GRU with its augmentation, the sharded Slurm extraction used on the server, and the

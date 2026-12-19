@@ -205,7 +205,7 @@ samples and is omitted. $^\dagger$All 3,128 validation samples of the model.}
 \toprule
 Model & Macro-F1 & Accuracy & ECE \\
 \midrule
-Small CNN (RGB, scratch)$^\dagger$ & $0.162 \pm 0.061$ & $0.221$ & $0.075$ \\
+Small CNN (RGB, scratch)$^\dagger$ & $0.162 \pm 0.060$ & $0.221$ & $0.075$ \\
 ResNet18 (RGB, Kaggle) & $0.903 \pm 0.008$ & $0.913$ & -- \\
 ResNet18 (RGB, + AzSLD frames) & $0.898 \pm 0.013$ & $0.906$ & -- \\
 GRU & $0.929 \pm 0.002$ & $0.931$ & $0.148$ \\
@@ -412,7 +412,7 @@ high variance.
 
 \textbf{Landmark failures.}
 Every landmark model depends on MediaPipe finding the hand. The landmark models are evaluated on the 1,896 of
-2,024 Kaggle validation samples with usable landmarks; the remaining 6\,\% have no detected hand. The same
+2,024 Kaggle validation samples with usable landmarks; the remaining 6.3\,\% have no detected hand. The same
 failure appears in the browser demo when the hand is out of frame or poorly lit.
 
 \textbf{Different inputs for RGB and landmark models.}
