@@ -400,9 +400,11 @@ html.still #scan{display:none}
 #s13 canvas{left:1250px;top:120px}
 #s13 .team{position:absolute;left:120px;top:466px;width:1680px;display:grid;grid-template-columns:repeat(5,1fr);gap:24px}
 #s13 .team figure{margin:0}
-#s13 .team .ph{position:relative;width:100%;aspect-ratio:4/5;border-radius:24px;overflow:hidden;border:1px solid var(--line2);background:#111}
-#s13 .team .ph img{width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1) contrast(1.04)}
-#s13 .team .ph:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 62%,rgba(7,9,15,.55));pointer-events:none}
+#s13 .team .ph{position:relative;width:100%;aspect-ratio:4/5;border-radius:24px;overflow:hidden;isolation:isolate;border:1px solid rgba(125,181,255,.28);
+  background:linear-gradient(155deg,#9DC8FF 0%,#8FA9FF 48%,#B49CFF 100%);box-shadow:0 24px 60px -28px rgba(58,134,240,.55)}
+#s13 .team .ph img{width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1) contrast(1.12) brightness(1.06);mix-blend-mode:multiply}
+#s13 .team .ph:before{content:"";position:absolute;inset:0;background:#0B1430;mix-blend-mode:lighten;pointer-events:none;z-index:1}
+#s13 .team .ph:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 58%,rgba(7,9,15,.6));pointer-events:none;z-index:2}
 #s13 .team b{display:block;margin-top:16px;font-size:25px;font-weight:720;letter-spacing:-.01em}
 #s13 .team span{display:block;margin-top:6px;font-size:17px;line-height:1.4;color:var(--mut)}
 </style>
@@ -581,12 +583,12 @@ html.still #scan{display:none}
 
 <!-- ================= S11 ================= -->
 <section class="slide" id="s11" data-name="Güclü tərəflər" data-who="Humbat" data-t="75" data-amb="300 300 1600 900"
- data-notes="Bəs Avaaz-ı güclü edən nədir? Birincisi, nəticə: GRU ilə ResNet18-i birləşdirəndə test dəstində macro-F1 0.959 oldu. Test dəstinə yalnız bir dəfə, sonda baxdıq, yəni bu rəqəm təmizdir. İkincisi, forması eyni, hərəkəti fərqli hərflər: C və Ç, O və Ö, U və Ü, Ş və G. GRU onları üç seed-in heç birində qarışdırmadı, ResNet18 isə onlarla səhv etdi. Üçüncüsü, real şərait: başqa işarəçilərin real cümlələrindən kəsilmiş AzSLD kliplərini train-ə əlavə edəndə dəqiqlik 89 faizə çatır, Kaggle nəticəsi demək olar dəyişmir. Dördüncüsü, model cəmi 2.8 megabaytdır, brauzerdə işləyir, video heç yerə getmir. Və hər rəqəm repodadır: 30 run, hər konfiqurasiya üç seed ilə, CI hər pull request-i yoxladı.">
+ data-notes="Bəs Avaaz-ı güclü edən nədir? Birincisi, nəticə: GRU ilə ResNet18-i birləşdirəndə test dəstində macro-F1 0.959 oldu. Test dəstinə yalnız bir dəfə, sonda baxdıq, yəni bu rəqəm təmizdir. İkincisi, forması eyni, hərəkəti fərqli hərflər: C və Ç, O və Ö, U və Ü, Ş və G. GRU onları üç seed-in heç birində qarışdırmadı, ResNet18 isə onlarla səhv etdi. Üçüncüsü, real şərait: başqa işarəçilərin real cümlələrindən kəsilmiş AzSLD kliplərini train-ə əlavə edəndə validation-da dəqiqlik 89 faizə çatır, Kaggle nəticəsi demək olar dəyişmir. Dördüncüsü, model cəmi 2.8 megabaytdır, brauzerdə işləyir, video heç yerə getmir. Və hər rəqəm repodadır: 30 run, hər konfiqurasiya üç seed ilə, CI hər pull request-i yoxladı.">
 <div class="kick" data-a="fade">10 <i></i><b>GÜCLÜ TƏRƏFLƏR</b></div>
 <h2 class="h">Avaaz-ı <span class="g">güclü edən</span> nədir</h2>
 <div class="card lc" style="left:120px;top:262px" data-a="up" data-d="300"><div class="num gw">0.959</div><small>test · macro-F1</small><h3>Ən yüksək nəticə</h3><p>GRU və ResNet18 birlikdə. Test dəstinə yalnız bir dəfə, sonda baxdıq.</p></div>
 <div class="card lc" style="left:980px;top:262px" data-a="up" data-d="420"><div class="num gw">0 səhv</div><small>C/Ç · O/Ö · U/Ü · Ş/G</small><h3>Hərəkəti görür</h3><p>Forması eyni, hərəkəti fərqli hərfləri GRU heç vaxt qarışdırmadı. ResNet18 hər seed-də onlarla səhv etdi.</p></div>
-<div class="card lc" style="left:120px;top:550px" data-a="up" data-d="540"><div class="num gw">89%</div><small>real işarəçilər</small><h3>Real şəraitə uyğunlaşır</h3><p>AzSLD yazıları ilə öyrədəndə başqa işarəçilərin real cümlələrində 89% dəqiqlik.</p></div>
+<div class="card lc" style="left:120px;top:550px" data-a="up" data-d="540"><div class="num gw">89%</div><small>real işarəçilər</small><h3>Real şəraitə uyğunlaşır</h3><p>AzSLD yazıları ilə öyrədəndə başqa işarəçilərin real cümlələrində 89% dəqiqlik (validation).</p></div>
 <div class="card lc" style="left:980px;top:550px" data-a="up" data-d="660"><div class="num gw">2.8 MB</div><small>2.7 ms · bir CPU nüvəsi</small><h3>Brauzerdə işləyir</h3><p>ResNet18-dən 16 dəfə kiçik, 18 dəfə sürətli. Video heç bir serverə getmir.</p></div>
 <div class="found" data-a="up" data-d="900"><div class="num"><span data-count>30</span></div><p>run, hər konfiqurasiya 3 seed ilə. Hər rəqəm repodadır və bir əmrlə təkrarlanır.<br><span style="color:var(--ink2);font-weight:500">CI hər pull request-i yoxladı, test dəstinə isə yalnız bir dəfə baxdıq.</span></p></div>
 </section>
