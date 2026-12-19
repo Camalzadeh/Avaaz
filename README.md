@@ -113,6 +113,13 @@ All commands run from the repository root on the GPU server.
    bash slurm/test_once.sh
    ```
 
+5. **Report figures** from the tracked metrics (no model is run): the confusable-pair errors on the test split
+   and the AzSLD curve on validation (`report/figures/fig_pairs.pdf`, `report/figures/fig_azsld_curve.pdf`):
+
+   ```bash
+   python scripts/30_paper_figures.py
+   ```
+
 ## Results
 
 Mean ± standard deviation over seeds 0, 1 and 2. Full tables: `report/tables/val/` and `report/tables/test/`;

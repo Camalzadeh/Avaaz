@@ -7,39 +7,57 @@
 \usepackage{xcolor}
 \usepackage{url}
 \usepackage{hyperref}
+\usepackage{orcidlink}
 
-\newcommand{\tbd}[1]{\textcolor{red}{[TBD: #1]}}
+\makeatletter
+\newcommand{\linebreakand}{%
+  \end{@IEEEauthorhalign}
+  \hfill\mbox{}\par
+  \mbox{}\hfill\begin{@IEEEauthorhalign}
+}
+\makeatother
+\newcommand{\affil}{\textit{AI Academy, National AI Center}\\ Baku, Azerbaijan}
+\newcommand{\email}[1]{\href{mailto:#1}{\footnotesize #1}}
 
 \begin{document}
 
 \title{Avaaz: Landmark-Based Recognition of the Azerbaijani Sign Language Fingerspelling Alphabet}
 
 \author{
-\IEEEauthorblockN{Ibrahimova, Nezrin \quad Jamalov, Humbat \quad Qurbanova, Sevda \quad Rzazada, Dilara \quad Shukurov, Elshan}
-\IEEEauthorblockA{AI Academy, Deep Learning (DLE-AI-202), Team 11}
+\IEEEauthorblockN{Ibrahimova, Nezrin}
+\IEEEauthorblockA{\affil\\ \email{nezrin.ibrahimova.II@aiacademy.edu.az}}
+\and
+\IEEEauthorblockN{Jamalov, Humbat\,\orcidlink{0009-0008-2837-4203}}
+\IEEEauthorblockA{\affil\\ \email{humbet.camalov.II@aiacademy.edu.az}\\ Corresponding author}
+\and
+\IEEEauthorblockN{Qurbanova, Sevda}
+\IEEEauthorblockA{\affil\\ \email{sevda.qurbanova.II@aiacademy.edu.az}}
+\linebreakand
+\IEEEauthorblockN{Rzazada, Dilara}
+\IEEEauthorblockA{\affil\\ \email{dilare.rzazade.II@aiacademy.edu.az}}
+\and
+\IEEEauthorblockN{Shukurov, Elshan}
+\IEEEauthorblockA{\affil\\ \email{elsen.sukurov.II@aiacademy.edu.az}}
 }
 
 \maketitle
 
 \begin{abstract}
-Azerbaijani Sign Language (AzSL) has very little public tooling, and its fingerspelling alphabet is the part a
-signer uses for names, places and any word without a dedicated sign. We study isolated recognition of all 32
-AzSL fingerspelled letters, 8 of which are dynamic and are defined by a hand movement rather than by a static
-hand shape. Our pipeline extracts MediaPipe hand landmarks once, stores them as compact sequences, and trains
-small models on top of them: a recurrent landmark model (GRU) for all letters, a static multilayer perceptron,
-and RGB baselines (a small CNN trained from scratch and an ImageNet-pretrained ResNet18). On a letter-stratified,
-near-duplicate-aware split of the public AzSL dataset, the GRU reaches a validation macro-F1 of
-$0.929 \pm 0.002$ over three seeds, and a larger GRU reaches $0.942 \pm 0.005$; on the held-out test split,
-evaluated once, the larger GRU reaches $0.939 \pm 0.009$ against $0.894 \pm 0.004$ for an ImageNet-pretrained
-ResNet18 on the same samples. Ablations show that landmark augmentation
-changes macro-F1 by less than one standard deviation, while removing label smoothing reduces the expected
-calibration error from $0.148$ to $0.020$ without losing accuracy. A cross-domain evaluation on letter clips
-cut from the independently recorded AzSLD sentence corpus shows a collapse to $0.08$ accuracy, so in-domain
-scores do not transfer to new signers and recording conditions; adding only 10\,\% of the AzSLD training
-recordings raises it to $0.63$, and all of them to $0.89$, while the in-domain score stays at $0.92$. A late
-fusion of the big GRU with a ResNet18 reaches a macro-F1 of $0.961$ on validation and $0.959$ on test, and the GRU makes no errors on letter pairs that differ only
-in motion. We release the full pipeline, the
-tracked runs and an in-browser demo (\url{https://ai-academy.jamalzadeh.me/avaaz/}) at \url{https://github.com/Camalzadeh/Avaaz}.
+Azerbaijani Sign Language (AzSL) has few public tools, and its fingerspelling alphabet is what a signer uses for
+names, places and any word without a dedicated sign. We study isolated recognition of all 32 AzSL fingerspelled
+letters, 8 of which are dynamic: they are defined by a hand movement rather than by a hand shape alone. Our
+pipeline extracts MediaPipe hand landmarks once and trains small models on the resulting sequences: a recurrent
+landmark model (GRU), a static multilayer perceptron, and two RGB baselines, a small CNN trained from scratch and
+an ImageNet-pretrained ResNet18. On the held-out test split of the public Kaggle AzSL dataset, evaluated once,
+a two-layer GRU reaches a macro-F1 of $0.939 \pm 0.009$ over three seeds, against $0.894 \pm 0.004$ for ResNet18 on the same samples, with 16 times fewer parameters. The GRU
+makes no error between letters that differ only in motion, which ResNet18 confuses in every seed. Removing label
+smoothing lowers the expected calibration error from $0.148$ to $0.020$ without losing accuracy, while landmark
+augmentation has no measurable effect. A late fusion of the GRU with ResNet18 reaches $0.959$ on test. On letter
+clips cut from the independently recorded AzSLD sentence corpus, the Kaggle-trained GRU collapses to an accuracy
+of $0.08$. Adding AzSLD training recordings raises the validation accuracy to $0.63$ (10\,\%) and $0.89$
+(100\,\%), but the 10\,\% model reaches only $0.34$ on the 26-letter test clips, so domain shift remains the main
+open problem. Code, tracked runs and an in-browser demo are available at
+\url{https://github.com/Camalzadeh/Avaaz} (tagged \mbox{v1.0-final}).
 \end{abstract}
 
 \section{Introduction}
@@ -50,11 +68,13 @@ datasets, no standard benchmark split, and little published work that a new syst
 \cite{mahmudova2020, hasanov2023, alishzade2025}.
 
 Fingerspelling is a natural first step. The AzSL dactyl alphabet has 32 letters, one per letter of the
-Azerbaijani alphabet. Most letters are static hand shapes, but several are dynamic: the same or a similar hand
+Azerbaijani alphabet. Most letters are static hand shapes, but 8 are dynamic: the same or a similar hand
 shape is moved along a path, so a single image is not enough to tell them apart. Mahmudova and Gurbanova
 \cite{mahmudova2020} describe each letter as a pair (hand shape, movement) and point to pairs such as
-\emph{Ç}/\emph{C}, \emph{O}/\emph{Ö} and \emph{U}/\emph{Ü} that share a hand shape and differ only in motion.
-These pairs are the main reason we model letters as sequences.
+\emph{Ç}/\emph{C}, \emph{O}/\emph{Ö} and \emph{U}/\emph{Ü} that share a hand shape and differ only in motion.\footnote{In
+\cite{mahmudova2020}, nine letters are dynamic, including \emph{B}, and \emph{C} rather than \emph{Ç} is the moving
+member of its pair. We follow the labels of the dataset we train on, in which the 8 dynamic letters are \emph{Ç, D,
+G, K, Ö, Ü, Y} and \emph{Z}.} These pairs are the main reason we model letters as sequences.
 
 The compute available to the project (one 20\,GB GPU slice shared by a five-person team) also shapes the design.
 End-to-end video models such as TimeSformer \cite{bertasius2021} are too heavy for this budget. We therefore
@@ -74,33 +94,38 @@ Our contributions are:
   \item a cross-domain test on letter clips cut from the AzSLD sentence recordings \cite{alishzade2025}, which
         measures how far in-domain results carry to other signers and conditions, and a curve that adds a
         growing share of AzSLD recordings to training;
-  \item an in-browser demo that runs the exported GRU with ONNX Runtime.
+  \item an in-browser demo that runs the exported GRU with ONNX Runtime and chooses between single-frame and clip
+        recognition from the motion of the hand.
 \end{itemize}
 
 \section{Related Work}
 
 \textbf{Azerbaijani Sign Language.}
-Mahmudova and Gurbanova \cite{mahmudova2020} survey gesture recognition technologies for AzSL and give the
-hand-shape and movement coding of the dactyl alphabet that we use to explain the confusable letter pairs.
+Mahmudova and Gurbanova \cite{mahmudova2020} review gesture recognition technologies with a view to AzSL and
+propose a hand-shape and movement coding of the AzSL dactyl alphabet, which we use to explain the confusable
+letter pairs.
 Hasanov \emph{et al.} \cite{hasanov2023} build a hybrid word recognition system and a dataset for the AzSL dactyl
-alphabet. Alishzade and Hasanov \cite{alishzade2025} publish AzSLD, a larger corpus with fingerspelled sentences
-and letter-level time annotations, released under CC BY 4.0. We train on the public Kaggle AzSL dataset
+alphabet. Alishzade and Hasanov \cite{alishzade2025} publish AzSLD, a larger corpus of isolated fingerspelling, words and
+sentences under CC BY 4.0, in which the sentence videos carry frame-aligned labels for each word or fingerspelled
+letter. We train on the public Kaggle AzSL dataset
 \cite{nazimzada2022} and use AzSLD only for the cross-domain evaluation.
 
 \textbf{Sign language recognition.}
 The survey of Zhang and Jiang \cite{zhang2024survey} groups deep sign language recognition into fingerspelling,
 isolated and continuous recognition, and lists RGB, depth and skeleton inputs. Two-stream networks combine
 RGB video with keypoints \cite{chen2022twostream}, and transformer models such as Signformer target
-edge devices \cite{yang2024signformer}. Akdag and Baykan \cite{akdag2024} show that signer-independent evaluation
-is much harder than random splits and that MediaPipe features help in this setting. Fingerspelling in the wild
+edge devices for sign language translation \cite{yang2024signformer}. Akdag and Baykan \cite{akdag2024} evaluate
+isolated sign recognition with signer-independent protocols and find that MediaPipe-based pose features make
+recognition more robust to unseen backgrounds. Fingerspelling in the wild
 was studied for American Sign Language by Shi \emph{et al.} \cite{shi2018fswild}.
 
 \textbf{Landmark-based models and training choices.}
 Landmark pipelines are cheap and largely invariant to background, but they inherit the errors of the hand
-detector. Antonowicz \emph{et al.} \cite{antonowicz2025} show that removing samples with failed landmark
-detection improves word classification, and Nakamura and Jing \cite{nakamura2025} augment skeleton sequences for
-sign recognition. For static letters, metric-learning losses \cite{sadeghzadeh2022, youme2021} improve
-separation of similar hand shapes. We use a GRU \cite{cho2014gru} for sequences, a pretrained ResNet18
+detector. Antonowicz \emph{et al.} \cite{antonowicz2025} show that cleaning the training videos (trimming them
+and correcting or removing mislabeled samples) stabilizes the training of a landmark-based word classifier, and
+Nakamura and Jing \cite{nakamura2025} generate adversarial hand-skeleton samples to augment Japanese fingerspelling
+recognition. For static letters, triplet and angular-margin losses \cite{sadeghzadeh2022, youme2021} make the
+learned embeddings more discriminative. We use a GRU \cite{cho2014gru} for sequences, a pretrained ResNet18
 \cite{he2016resnet} as the strong RGB baseline, and study label smoothing \cite{szegedy2016, muller2019}
 together with calibration measured by the expected calibration error \cite{guo2017calibration}.
 
@@ -116,7 +141,7 @@ sequences of length one.
 \textbf{Cleaning and normalization.}
 In videos, a hand is trusted only when its detection score is at least $0.5$. Short gaps between two trusted
 detections of the same hand are filled by linear interpolation. A video is dropped when it has fewer than two
-frames, no trusted hand, or a trusted hand in fewer than 20\,\% of its frames. Each hand is then centred at
+frames, no trusted hand, or a trusted hand in fewer than 20\,\% of its frames. Each hand is then centered at
 its wrist and divided by the distance from the wrist to its farthest joint, which removes position and
 scale but keeps orientation. Sequences longer than 64 frames are resampled in time to 64 frames.
 
@@ -151,9 +176,9 @@ samples that both models see. It has no trainable parameters and no weights tune
 The Kaggle AzSL dataset \cite{nazimzada2022} contains 13,492 samples of the 32 letters: 10,948 images and
 2,544 videos (10--524 frames, median 53, mostly 30\,fps). The 8 dynamic letters (\emph{Ç, D, G, K, Ö, Ü, Y,
 Z}) are exactly the 2,544 videos; the 24 static letters are the images. The dataset has no signer identifiers.
-The AzSLD corpus \cite{alishzade2025} provides 55 fingerspelled sentences with letter-level frame ranges;
-we cut 3,008 letter clips (median 12 frames) out of these recordings. They come from other signers and
-cameras and are co-articulated with neighbouring letters, so we use them to measure domain shift.
+Of the AzSLD sentences \cite{alishzade2025}, 55 contain fingerspelled words; their 1,121 recordings carry
+letter-level frame ranges, from which we cut 3,008 letter clips (median 12 frames). They come from other signers and
+cameras and are co-articulated with neighboring letters, so we use them to measure domain shift.
 
 \textbf{Splits.}
 Kaggle samples are split 70/15/15 (9,444/2,024/2,024), stratified by letter, with seed 42. Near-duplicate
@@ -206,7 +231,7 @@ GRU & $0.929 \pm 0.002$ & $0.931$ & $0.148$ \\
 Big GRU & $\mathbf{0.942 \pm 0.005}$ & $\mathbf{0.944}$ & $0.108$ \\
 \quad no label smoothing & $0.938 \pm 0.001$ & $0.940$ & $\mathbf{0.013}$ \\
 \midrule
-GRU + ResNet18 (fusion) & $0.957$ & -- & -- \\
+GRU + ResNet18 (fusion) & $0.957 \pm 0.003$ & -- & -- \\
 Big GRU + ResNet18 (fusion) & $\mathbf{0.961 \pm 0.003}$ & -- & -- \\
 \midrule
 Static MLP$^\ast$ & $0.953 \pm 0.004$ & $0.955$ & $0.088$ \\
@@ -216,17 +241,17 @@ Static MLP$^\ast$ & $0.953 \pm 0.004$ & $0.955$ & $0.088$ \\
 
 \textbf{Main comparison.}
 Table~\ref{tab:val} lists the validation results. The landmark GRU reaches a macro-F1 of $0.929 \pm 0.002$ and
-is better than the pretrained ResNet18 on the same samples ($0.903 \pm 0.008$), although it has about 100 times
+is better than the pretrained ResNet18 on the same samples ($0.903 \pm 0.008$), although it has about 110 times
 fewer parameters. Training ResNet18 with additional AzSLD frames does not change this ($0.898$). The small CNN
-trained from scratch does not learn the task in 30 epochs ($0.16$), which shows that pretraining is essential for
-the RGB route at this data size. The GRU is equally good on both letter kinds (dynamic $0.941$, static $0.926$).
+trained from scratch does not learn the task in 30 epochs ($0.16$), which suggests that the RGB route needs
+pretraining at this data size. The GRU performs similarly on both letter kinds (dynamic $0.941$, static $0.926$).
 The static MLP reaches $0.953$, but on an easier 24-class problem, so it is not directly comparable.
 
 \textbf{Ablations.}
-Augmentation changes macro-F1 by $0.003$, which is about one standard deviation, so it does not matter on
-in-domain data. Removing label smoothing slightly improves macro-F1 and reduces the ECE more than sevenfold
-(from $0.148$ to $0.020$): with smoothing, the model is systematically under-confident. Doubling the depth and
-width of the GRU gives the largest single gain ($+0.012$).
+Augmentation changes macro-F1 by $0.003$, which is about one standard deviation, so it has no measurable
+effect on in-domain data. Removing label smoothing slightly improves macro-F1 and reduces the ECE more than sevenfold
+(from $0.148$ to $0.020$): with smoothing, the model is under-confident, with a mean confidence of $0.78$ at an
+accuracy of $0.93$. Doubling the depth and width of the GRU gives the largest single gain (from $0.929$ to $0.942$).
 
 \textbf{Late fusion.}
 Averaging the probabilities of the big GRU and the Kaggle ResNet18 raises the validation macro-F1 to
@@ -235,7 +260,7 @@ $0.961 \pm 0.003$, the best result in the study, because the two families fail o
 \begin{table}[t]
 \centering
 \caption{Errors between letters that share a hand shape and differ in motion (Kaggle validation, one row per
-seed: GRU / ResNet18).}
+seed: GRU / ResNet18 trained on Kaggle images and AzSLD fingerspelling frames).}
 \label{tab:pairs}
 \begin{tabular}{lcc}
 \toprule
@@ -252,7 +277,18 @@ Seed & Ç$\to$C & Ö$\to$O \\
 The pairs \emph{C/Ç}, \emph{O/Ö}, \emph{U/Ü} and \emph{\c{S}/G} share a hand shape. The GRU makes no error between
 them in any seed, while ResNet18, which averages frame-level predictions and therefore ignores the order of
 frames, confuses \emph{Ö} with \emph{O} 10--31 times and \emph{Ç} with \emph{C} 11--17 times per seed
-(Table~\ref{tab:pairs}). This is the clearest evidence that modelling motion matters for AzSL fingerspelling.
+(Table~\ref{tab:pairs}). The matched ResNet18 trained on Kaggle only shows the same pattern on the test split,
+with 139 pair errors over three seeds against none for the GRU (Fig.~\ref{fig:pairs}). This is the clearest
+evidence that modeling motion matters for AzSL fingerspelling.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_pairs.pdf}
+\caption{Kaggle test predictions among the four letter pairs that share a hand shape, summed over three seeds
+(GRU: 1,918 samples per seed; ResNet18 trained on Kaggle only: 2,024). Cells give counts, shading the share of
+the true letter; outlined cells are confusions inside a pair (orange when non-zero).}
+\label{fig:pairs}
+\end{figure}
 
 \begin{table}[t]
 \centering
@@ -281,7 +317,16 @@ does not help ($0.107$), so the problem is the data, not the capacity (Table~\re
 AzSLD training recordings raises the AzSLD macro-F1 to $0.547$ (accuracy $0.634$) while the Kaggle score drops
 only from $0.929$ to $0.923$. More in-domain data keeps helping with diminishing returns: 25, 50 and 100\,\%
 of the recordings give $0.735$, $0.763$ and $0.794$ (accuracy $0.80$, $0.85$ and $0.89$), and the Kaggle score
-stays between $0.922$ and $0.926$.
+stays between $0.922$ and $0.926$ (Fig.~\ref{fig:curve}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_azsld_curve.pdf}
+\caption{Validation macro-F1 of the base GRU when a share of the AzSLD training recordings is added to the
+Kaggle training set (mean $\pm$ std over three seeds; AzSLD: 345 clips of 8 letters). AzSLD scores rise
+steeply up to 25\,\% and slowly after that; the Kaggle score stays between $0.922$ and $0.929$.}
+\label{fig:curve}
+\end{figure}
 
 \begin{table}[t]
 \centering
@@ -319,7 +364,8 @@ the best overall ($0.959 \pm 0.003$). Test scores are $0.002$--$0.010$ below val
 labels \emph{Ç} as \emph{C} 16--21 times, \emph{Ö} as \emph{O} 10--23 times and \emph{Ü} as \emph{U} 7--12 times per seed.
 On the AzSLD test clips (1,204 clips, 26 letters) the Kaggle-trained GRU reaches a macro-F1 of only
 $0.106 \pm 0.024$ and the GRU with 10\,\% AzSLD $0.245 \pm 0.019$ (accuracy $0.343$). This is much lower than
-on AzSLD validation, because the validation split covers only 8 letters and the test split 26.
+on AzSLD validation, most likely because the validation split covers only 8 letters and the test split 26, so
+the two numbers are not directly comparable.
 
 \begin{table}[t]
 \centering
@@ -346,7 +392,8 @@ ResNet18 additionally needs one forward pass per video frame. The big GRU is exp
 ONNX Runtime Web next to MediaPipe's JavaScript hand landmarker, so video never leaves the user's device. We
 reimplemented the cleaning, normalization and resampling in JavaScript and checked it against the Python
 pipeline: on 44 validation samples the browser probabilities differ by at most $8 \cdot 10^{-6}$ and the
-predicted letter is identical in all cases. The demo is online at
+predicted letter is identical in all cases. As a second option, the demo offers a base GRU trained with all AzSLD
+recordings (last row of Table~\ref{tab:xd}). It is online at
 \url{https://ai-academy.jamalzadeh.me/avaaz/}.
 
 \section{Discussion and Limitations}
@@ -356,8 +403,9 @@ While building the live demo we found that the GRU uses the number of frames as 
 In Kaggle every static letter is an image and every dynamic letter is a video, so a single frame is classified
 as a static letter and a long sequence as a dynamic one. When the same static validation image is repeated
 8, 30 or 60 times, the big GRU predicts a dynamic letter in every case, and a single middle frame of a
-dynamic-letter video is never recognized (0 of 115). The demo therefore has two modes: single frames for
-static letters and a short recording for dynamic letters. A fix is to train static letters also as short
+dynamic-letter video is never recognized (0 of 115). The demo therefore lets the motion of the hand choose the
+input: while the hand is still, it classifies single frames, and while the hand moves, it classifies the last
+1.6\,s as one clip. A fix is to train static letters also as short
 sequences, for example with repeated or jittered frames.
 
 \textbf{No signer identity.}
@@ -368,8 +416,8 @@ shows the size of this gap.
 
 \textbf{Domain shift is the main open problem.}
 The AzSLD clips differ in signers, cameras, framing and signing speed, and they are cut out of continuous
-sentences, so letters are co-articulated with their neighbours. A model trained only on isolated Kaggle
-recordings does not transfer. A small amount of in-domain data helps a lot: with 10\,\% of the AzSLD training
+sentences, so letters are co-articulated with their neighbors. A model trained only on isolated Kaggle
+recordings does not transfer. A small amount of in-domain data helps substantially: with 10\,\% of the AzSLD training
 recordings the AzSLD validation accuracy rises from $0.08$ to $0.63$, and with all of them to $0.89$, but on
 the 26-letter AzSLD test split the 10\,\% model reaches only $0.34$, so far more in-domain data per letter is needed.
 Signer-aware splits and co-articulation-aware augmentation are the next steps.
@@ -390,21 +438,21 @@ Kaggle data only, so the two families are not trained on identical sample sets. 
 families see, ResNet18 reaches a macro-F1 of $0.898 \pm 0.013$ against $0.929$ for the GRU. A Kaggle-only
 ResNet18 gives a matched comparison and reaches $0.903 \pm 0.008$, so the gap does not come from the different training data.
 
-\textbf{Dataset licence.}
-The Kaggle dataset lists its licence as unknown. We use it for research and do not redistribute the media.
+\textbf{Dataset license.}
+The Kaggle dataset lists its license as unknown. We use it for research and do not redistribute the media.
 
 \section{Conclusion}
 
-We built Avaaz, a landmark-first recognizer for the 32-letter AzSL fingerspelling alphabet that trains in minutes
-on a shared GPU slice and runs in a web browser. A GRU over MediaPipe hand landmarks reaches a validation
-macro-F1 of $0.929$, and a larger GRU $0.942$; on the test split, evaluated once, the larger GRU reaches
-$0.939$ and its fusion with ResNet18 $0.959$. The ablations show that a simple
-choice like label smoothing changes calibration far more than accuracy, which matters for a user-facing demo
-that shows confidence. Combining the GRU with a ResNet18 raises the validation macro-F1 to $0.961$, because the two models fail on
-different letters. The cross-domain experiment is the most important negative result: in-domain accuracy
-above $0.93$ falls to $0.08$ on independently recorded signers, and 10\,\% of in-domain recordings recover
-most of it ($0.63$; all AzSLD recordings give $0.89$). Future work should collect signer-annotated
-data, evaluate signer-independently, and move from isolated letters to continuous fingerspelling.
+We have built Avaaz, a landmark-first recognizer for the 32-letter AzSL fingerspelling alphabet that trains in
+minutes on a shared GPU slice and runs in a web browser. Modeling the landmark sequence pays off twice: the GRU
+is more accurate than a pretrained ResNet18 on the same samples, and it separates the letters that differ only
+in motion, which a frame-averaging image model does not. Because the two model families fail on different
+letters, their late fusion is the strongest system in the study. The ablations show that label smoothing
+changes calibration far more than accuracy, which matters for a demo that shows its confidence to the user.
+The cross-domain experiment is the most important negative result: in-domain accuracy above $0.93$ falls to
+$0.08$ on independently recorded signers. In-domain recordings recover much of the gap on validation, but the 10\,\% model
+recovers far less on the larger AzSLD test split. Future work should collect signer-annotated data, evaluate
+signer-independently, and move from isolated letters to continuous fingerspelling.
 
 \section*{Tools and Acknowledgements}
 
@@ -413,16 +461,17 @@ We thank the AI Academy for the GPU server and the course staff for their feedba
 ONNX Runtime, and GitHub Actions for continuous integration.
 
 \textbf{AI disclosure.} Claude (Anthropic) was used as a coding and writing assistant: it drafted most of
-the text of this report from the tracked results, reviewed pull requests, wrote the job scripts for the final
-training runs on the server, built the presentation slides and the browser demo page. All numbers come from
+the text of this report from the tracked results, checked its references against the cited sources, drew its
+figures with \texttt{scripts/30\_paper\_figures.py}, reviewed pull requests, wrote the job scripts for the final
+training runs on the server, and built the presentation slides and the browser demo page. All numbers come from
 tracked runs in the repository; the authors checked the text against these runs and are responsible for it.
 
 \begin{thebibliography}{99}
 
 \bibitem{mahmudova2020}
 R.~Sh.~Mahmudova and K.~Sh.~Gurbanova, ``The opportunities of technologies application of automatic recognition
-of gestures shown by the movement of hands,'' \emph{Problems of Information Technology}, no.~2, pp.~102--110,
-2020, doi: 10.25045/jpit.v11.i2.10.
+of gestures shown by the movement of hands,'' \emph{Problems of Information Technology}, vol.~11, no.~2,
+pp.~102--110, 2020 (in Azerbaijani), doi: 10.25045/jpit.v11.i2.10.
 
 \bibitem{hasanov2023}
 J.~Hasanov, N.~Alishzade, A.~Nazimzade, S.~Dadashzade, and T.~Tahirov, ``Development of a hybrid word
@@ -440,14 +489,15 @@ A.~Nazimzada, ``AzSL Dataset,'' Kaggle, 2022. [Online]. Available:
 
 \bibitem{bertasius2021}
 G.~Bertasius, H.~Wang, and L.~Torresani, ``Is space-time attention all you need for video understanding?,''
-in \emph{Proc. ICML}, 2021.
+in \emph{Proc. ICML}, PMLR vol.~139, 2021, pp.~813--824.
 
 \bibitem{zhang2020mediapipe}
-F.~Zhang \emph{et al.}, ``MediaPipe Hands: On-device real-time hand tracking,'' arXiv:2006.10214, 2020.
+F.~Zhang \emph{et al.}, ``MediaPipe Hands: On-device real-time hand tracking,'' in \emph{CVPR Workshop on
+Computer Vision for AR/VR}, 2020, arXiv:2006.10214.
 
 \bibitem{zhang2024survey}
 Y.~Zhang and X.~Jiang, ``Recent advances on deep learning for sign language recognition,'' \emph{Computer
-Modeling in Engineering \& Sciences}, vol.~139, no.~3, 2024, doi: 10.32604/cmes.2023.045731.
+Modeling in Engineering \& Sciences}, vol.~139, no.~3, pp.~2399--2450, 2024, doi: 10.32604/cmes.2023.045731.
 
 \bibitem{chen2022twostream}
 Y.~Chen, R.~Zuo, F.~Wei, Y.~Wu, S.~Liu, and B.~Mak, ``Two-stream network for sign language recognition and
@@ -463,7 +513,7 @@ doi: 10.3390/electronics13071188.
 
 \bibitem{shi2018fswild}
 B.~Shi \emph{et al.}, ``American Sign Language fingerspelling recognition in the wild,'' in \emph{Proc. IEEE
-Spoken Language Technology Workshop (SLT)}, 2018.
+Spoken Language Technology Workshop (SLT)}, 2018, pp.~145--152, doi: 10.1109/SLT.2018.8639639.
 
 \bibitem{antonowicz2025}
 P.~Antonowicz, D.~Kasperek, and M.~Podpora, ``Sign language recognition---Dataset cleaning for robust word
@@ -476,7 +526,8 @@ learning,'' \emph{IEEE Access}, vol.~13, pp.~15290--15300, 2025, doi: 10.1109/AC
 
 \bibitem{sadeghzadeh2022}
 A.~Sadeghzadeh and M.~B.~Islam, ``Triplet loss-based convolutional neural network for static sign language
-recognition,'' in \emph{Proc. ASYU}, 2022, doi: 10.1109/ASYU56188.2022.9925490.
+recognition,'' in \emph{Proc. Innovations in Intelligent Systems and Applications Conf. (ASYU)}, 2022,
+pp.~1--6, doi: 10.1109/ASYU56188.2022.9925490.
 
 \bibitem{youme2021}
 S.~K.~Youme \emph{et al.}, ``Generalization of Bangla sign language recognition using angular loss functions,''
@@ -484,22 +535,22 @@ S.~K.~Youme \emph{et al.}, ``Generalization of Bangla sign language recognition 
 
 \bibitem{cho2014gru}
 K.~Cho \emph{et al.}, ``Learning phrase representations using RNN encoder-decoder for statistical machine
-translation,'' in \emph{Proc. EMNLP}, 2014.
+translation,'' in \emph{Proc. EMNLP}, 2014, pp.~1724--1734.
 
 \bibitem{he2016resnet}
 K.~He, X.~Zhang, S.~Ren, and J.~Sun, ``Deep residual learning for image recognition,'' in \emph{Proc. CVPR},
-2016.
+2016, pp.~770--778.
 
 \bibitem{szegedy2016}
 C.~Szegedy, V.~Vanhoucke, S.~Ioffe, J.~Shlens, and Z.~Wojna, ``Rethinking the Inception architecture for
-computer vision,'' in \emph{Proc. CVPR}, 2016.
+computer vision,'' in \emph{Proc. CVPR}, 2016, pp.~2818--2826.
 
 \bibitem{muller2019}
 R.~M\"uller, S.~Kornblith, and G.~Hinton, ``When does label smoothing help?,'' in \emph{Proc. NeurIPS}, 2019.
 
 \bibitem{guo2017calibration}
 C.~Guo, G.~Pleiss, Y.~Sun, and K.~Q.~Weinberger, ``On calibration of modern neural networks,'' in
-\emph{Proc. ICML}, 2017.
+\emph{Proc. ICML}, PMLR vol.~70, 2017, pp.~1321--1330.
 
 \end{thebibliography}
 
