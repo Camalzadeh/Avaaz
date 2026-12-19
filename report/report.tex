@@ -9,35 +9,18 @@
 \usepackage{hyperref}
 \usepackage{orcidlink}
 
-\makeatletter
-\newcommand{\linebreakand}{%
-  \end{@IEEEauthorhalign}
-  \hfill\mbox{}\par
-  \mbox{}\hfill\begin{@IEEEauthorhalign}
-}
-\makeatother
-\newcommand{\affil}{\textit{AI Academy, National AI Center}\\ Baku, Azerbaijan}
-\newcommand{\email}[1]{\href{mailto:#1}{\footnotesize #1}}
-
 \begin{document}
 
 \title{Avaaz: Landmark-Based Recognition of the Azerbaijani Sign Language Fingerspelling Alphabet}
 
 \author{
-\IEEEauthorblockN{Ibrahimova, Nezrin}
-\IEEEauthorblockA{\affil\\ \email{nezrin.ibrahimova.II@aiacademy.edu.az}}
-\and
-\IEEEauthorblockN{Jamalov, Humbat\,\orcidlink{0009-0008-2837-4203}}
-\IEEEauthorblockA{\affil\\ \email{humbet.camalov.II@aiacademy.edu.az}\\ Corresponding author}
-\and
-\IEEEauthorblockN{Qurbanova, Sevda}
-\IEEEauthorblockA{\affil\\ \email{sevda.qurbanova.II@aiacademy.edu.az}}
-\linebreakand
-\IEEEauthorblockN{Rzazada, Dilara}
-\IEEEauthorblockA{\affil\\ \email{dilare.rzazade.II@aiacademy.edu.az}}
-\and
-\IEEEauthorblockN{Shukurov, Elshan}
-\IEEEauthorblockA{\affil\\ \email{elsen.sukurov.II@aiacademy.edu.az}}
+\IEEEauthorblockN{Ibrahimova, Nezrin \quad Jamalov, Humbat\,\orcidlink{0009-0008-2837-4203}$^{\ast}$ \quad
+Qurbanova, Sevda \quad Rzazada, Dilara \quad Shukurov, Elshan}
+\IEEEauthorblockA{\textit{AI Academy, National AI Center}, Baku, Azerbaijan\\
+{\footnotesize\{nezrin.ibrahimova.II, humbet.camalov.II, sevda.qurbanova.II, dilare.rzazade.II,
+elsen.sukurov.II\}@aiacademy.edu.az}\\
+{\footnotesize $^{\ast}$Corresponding author:
+\href{mailto:humbet.camalov.II@aiacademy.edu.az}{humbet.camalov.II@aiacademy.edu.az}}}
 }
 
 \maketitle
@@ -454,17 +437,29 @@ $0.08$ on independently recorded signers. In-domain recordings recover much of t
 recovers far less on the larger AzSLD test split. Future work should collect signer-annotated data, evaluate
 signer-independently, and move from isolated letters to continuous fingerspelling.
 
+\section*{Author Contributions}
+
+H.~Jamalov wrote the data contract, the label module, the data card and the continuous integration, ran every
+experiment on the GPU server (landmark extraction, all configurations with three seeds, the cross-domain and
+fusion analysis, the single test run and the AzSLD curve), integrated the pipeline, wrote the report, and built
+and deployed the web demo. N.~Ibrahimova built the group-aware split, the static MLP and small CNN baselines, the
+shared training loop, the test-split prediction and the aggregation of results, including the ablation
+configurations. S.~Qurbanova wrote the near-duplicate grouping, the MediaPipe landmark extraction and cleaning,
+the landmark GRU with its augmentation, and the confusable-pair analysis. D.~Rzazada built the AzSLD letter
+table, sequences and letter clips for the cross-domain evaluation, the AzSLD curve configurations and the first
+browser demo page. E.~Shukurov wrote the dataset manifest, the ResNet18 baseline, the evaluation metrics
+including calibration, the ONNX export, and the Kaggle-only ResNet18 with the CPU benchmark. All authors reviewed
+each other's pull requests.
+
 \section*{Tools and Acknowledgements}
 
 We thank the AI Academy for the GPU server and the course staff for their feedback. Training ran on a
 \texttt{2g.20gb} MIG slice through Slurm. We used PyTorch, MediaPipe, OpenCV, scikit-learn, ONNX and
 ONNX Runtime, and GitHub Actions for continuous integration.
 
-\textbf{AI disclosure.} Claude (Anthropic) was used as a coding and writing assistant: it drafted most of
-the text of this report from the tracked results, checked its references against the cited sources, drew its
-figures with \texttt{scripts/30\_paper\_figures.py}, reviewed pull requests, wrote the job scripts for the final
-training runs on the server, and built the presentation slides and the browser demo page. All numbers come from
-tracked runs in the repository; the authors checked the text against these runs and are responsible for it.
+\textbf{AI disclosure.} Claude (Anthropic) was used as an AI assistant in writing and editing the text of this
+report and parts of the code. The authors directed and checked this work, all numbers come from tracked runs in
+the repository, and the authors are responsible for the content.
 
 \begin{thebibliography}{99}
 
