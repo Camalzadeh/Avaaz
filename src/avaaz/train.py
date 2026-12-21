@@ -34,7 +34,7 @@ from avaaz.models.rgb import RGBResNet18, SmallCNN
 ROOT = Path(__file__).resolve().parents[2]
 RUNS_DIR = ROOT / "runs"
 CHECKPOINTS_DIR = ROOT / "checkpoints"
-LOG_COLUMNS = ("epoch", "train_loss", "val_loss", "val_acc", "val_macro_f1", "lr")
+LOG_COLUMNS = ("epoch", "train_loss", "train_acc", "val_loss", "val_acc", "val_macro_f1", "lr")
 
 
 def seed_everything(seed):
@@ -321,7 +321,9 @@ def run_training(
 
     epoch_range = range(start_epoch, max_epoch) if not stopped_early else ()
     for epoch_index in epoch_range:
-        train_loss = _run_epoch(model, train_loader, criterion, device, optimizer=optimizer)
+        train_loss, train_acc = _run_epoch(
+            model, train_loader, criterion, device, optimizer=optimizer, with_accuracy=True
+        )
         val_loss, val_predictions = _run_epoch(model, val_loader, criterion, device)
         targets = val_predictions["labels"]
         predictions = val_predictions["predictions"]
@@ -331,6 +333,7 @@ def run_training(
         row = {
             "epoch": epoch_index + 1,
             "train_loss": train_loss,
+            "train_acc": train_acc,
             "val_loss": val_loss,
             "val_acc": val_acc,
             "val_macro_f1": val_macro_f1,
@@ -624,7 +627,7 @@ def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _run_epoch(model, loader, criterion, device, *, optimizer=None, collect=False):
+def _run_epoch(model, loader, criterion, device, *, optimizer=None, collect=False, with_accuracy=False):
     training = optimizer is not None
     model.train(training)
     numerator = 0.0
@@ -633,6 +636,8 @@ def _run_epoch(model, loader, criterion, device, *, optimizer=None, collect=Fals
     predictions = []
     probabilities = []
     sample_ids = []
+    correct = 0
+    seen = 0
 
     for batch in loader:
         x = batch["x"].to(device, non_blocking=device.type == "cuda")
@@ -650,6 +655,8 @@ def _run_epoch(model, loader, criterion, device, *, optimizer=None, collect=Fals
             if training:
                 loss.backward()
                 optimizer.step()
+        correct += int((logits.detach().argmax(dim=1) == targets).sum())
+        seen += int(targets.numel())
         numerator += float(loss_sum.detach().cpu())
         denominator += float(batch_weight.detach().cpu())
         if collect or not training:
@@ -660,6 +667,8 @@ def _run_epoch(model, loader, criterion, device, *, optimizer=None, collect=Fals
             sample_ids.extend(batch.get("sample_id", [""] * len(targets)))
 
     epoch_loss = numerator / denominator if denominator > 0 else 0.0
+    if training and with_accuracy and not collect:
+        return epoch_loss, correct / seen if seen else 0.0
     if collect or not training:
         return epoch_loss, {
             "labels": labels,

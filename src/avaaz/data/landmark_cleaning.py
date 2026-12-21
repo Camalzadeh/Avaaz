@@ -14,7 +14,12 @@ class CleanedSample(NamedTuple):
 
 
 def clean_landmarks(xyz, present, score, *, video):
-    """Apply Avaaz's detection thresholds and interpolate bounded video gaps."""
+    """Drop untrusted video frames and linearly interpolate the gaps between trusted ones.
+
+    ``score`` is MediaPipe's handedness confidence. The hand landmarker already drops
+    hands below its 0.5 detection and presence thresholds, so ``score >= 0.5`` rarely
+    removes a frame. Gaps of any length between two trusted frames are filled.
+    """
     trusted = present & (score >= 0.5) if video else present.copy()
     ratio = float(trusted.any(axis=1).mean()) if len(trusted) else 0.0
     clean_xyz = np.where(trusted[..., None, None], xyz, 0)
