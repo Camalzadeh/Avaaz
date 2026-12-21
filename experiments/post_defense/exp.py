@@ -16,7 +16,7 @@ import yaml
 from torch import nn
 from torch.utils.data import DataLoader, Dataset, Subset
 
-ROOT = Path("/data/teams/team11/Avaaz")
+ROOT = Path(os.environ.get("AVAAZ_ROOT", "/data/teams/team11/Avaaz"))
 FUT = Path(os.environ.get("FUT", "/data/teams/team11/future"))
 sys.path.insert(0, str(ROOT / "src"))
 os.chdir(ROOT)
@@ -297,6 +297,7 @@ def train_val_eval(model_config, checkpoint, train_ds, val_ds, collate, out, rgb
     model = T.build_model(model_config).to(DEVICE)
     model.load_state_dict(torch.load(checkpoint, map_location=DEVICE, weights_only=False)["model_state_dict"])
     batch, workers = (8, 5) if rgb else (64, 2)
+    workers = int(os.environ.get("WORKERS", workers))
     result = {"note": "best checkpoint, eval mode, no augmentation, unweighted CE without label smoothing",
               "train": evaluate(model, train_ds, collate, batch, workers),
               "val": evaluate(model, val_ds, collate, batch, workers)}
