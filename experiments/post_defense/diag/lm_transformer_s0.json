@@ -1,0 +1,92 @@
+{
+  "run": "lm_transformer_s0",
+  "n_val": 1896,
+  "n_static": 1522,
+  "n_dynamic": 374,
+  "static_repeat": {
+    "1": {
+      "acc": 0.9553219448094612,
+      "pred_dynamic_letter": 0.0
+    },
+    "8": {
+      "acc": 0.4211563731931669,
+      "pred_dynamic_letter": 0.5597897503285151
+    },
+    "16": {
+      "acc": 0.26544021024967146,
+      "pred_dynamic_letter": 0.7220762155059133
+    },
+    "32": {
+      "acc": 0.1590013140604468,
+      "pred_dynamic_letter": 0.8377135348226018
+    },
+    "64": {
+      "acc": 0.17805519053876478,
+      "pred_dynamic_letter": 0.8193166885676741
+    }
+  },
+  "dynamic": {
+    "full": {
+      "acc": 0.9331550802139037
+    },
+    "middle_frame": {
+      "acc": 0.0
+    },
+    "reversed": {
+      "acc": 0.9117647058823529
+    },
+    "shuffled": {
+      "acc": 0.9278074866310161
+    }
+  },
+  "dynamic_errors": {
+    "full": {
+      "D->K": 6,
+      "G->K": 3,
+      "K->G": 2,
+      "Y->\u00dc": 2,
+      "\u00c7->Z": 1,
+      "\u00c7->D": 1,
+      "G->\u00dc": 1,
+      "G->D": 1,
+      "K->D": 1,
+      "K->Z": 1
+    },
+    "reversed": {
+      "K->D": 6,
+      "D->K": 5,
+      "G->K": 5,
+      "\u00dc->Y": 2,
+      "Y->\u00dc": 2,
+      "Y->\u00d6": 2,
+      "\u00c7->Z": 1,
+      "\u00c7->D": 1,
+      "\u00c7->Y": 1,
+      "G->\u00dc": 1
+    },
+    "shuffled": {
+      "D->K": 4,
+      "G->K": 4,
+      "K->D": 3,
+      "\u00dc->Y": 2,
+      "Y->\u00dc": 2,
+      "\u00c7->Z": 1,
+      "\u00c7->D": 1,
+      "\u00c7->Y": 1,
+      "G->Y": 1,
+      "G->D": 1
+    }
+  },
+  "calibration": {
+    "acc": 0.9509493670886076,
+    "mean_confidence_raw": 0.8780083060264587,
+    "ece_raw": 0.07493109487091439,
+    "temperature_all_val": 0.7459575533866882,
+    "temperature_halves": [
+      0.7404647469520569,
+      0.7513723969459534
+    ],
+    "ece_temperature_2fold_cv": 0.014433532355958395,
+    "mean_confidence_cv": 0.9521023631095886
+  }
+}

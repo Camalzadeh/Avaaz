@@ -2,6 +2,7 @@
 
 The repo code is imported unchanged; variants are injected by subclassing and patching from here.
 Usage: python exp.py train <exp> <seed> | extract <tag> [seed] | trainval <run> | diag <run> <existing|future>
+       | cache  (decode train/val RGB once into CACHE; set CACHE for every later command)
 """
 
 import copy
@@ -29,7 +30,7 @@ from avaaz.evaluation import macro_f1_for_present_classes
 from avaaz.labels import LABEL_ID, STATIC
 from avaaz.models.landmark_gru import LandmarkGRU
 
-torch.set_num_threads(2)
+torch.set_num_threads(int(os.environ.get("TORCH_THREADS", 2)))
 import cv2
 
 cv2.setNumThreads(1)
@@ -38,6 +39,10 @@ RUNS, CKPT, FEATS, DIAG, EXIST = (FUT / d for d in ("runs", "checkpoints", "feat
 LM_KAGGLE = ROOT / "data/landmarks/kaggle"
 V = {"max_gap": None, "static_repeat": False, "velocity": False}
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+CACHE = Path(os.environ["CACHE"]) if os.environ.get("CACHE") else None
+RGB_WORKERS = os.environ.get("RGB_WORKERS")
+LM_WORKERS = int(os.environ.get("LM_WORKERS", 2))
+CROP_SIDE = 256
 
 
 def cut_gaps(xyz, present, score, max_gap):
@@ -103,21 +108,49 @@ def hand_box(sample_id, width, height, pad=1.4):
     return left, top, bw, bh
 
 
+def fit_side(frame, side):
+    """Shrink so the longer side is at most ``side`` (INTER_AREA, the resize preprocess_rgb uses)."""
+    height, width = frame.shape[:2]
+    scale = side / max(height, width)
+    if scale >= 1:
+        return frame
+    size = (max(1, int(round(width * scale))), max(1, int(round(height * scale))))
+    return cv2.resize(frame, size, interpolation=cv2.INTER_AREA)
+
+
+def fit_full(frame, image_size=224):
+    """The exact resize preprocess_rgb does, so preprocess_rgb on the cached frame is a no-op resize."""
+    height, width = frame.shape[:2]
+    scale = min(image_size / width, image_size / height)
+    size = (max(1, min(image_size, int(round(width * scale)))), max(1, min(image_size, int(round(height * scale)))))
+    return cv2.resize(frame, size, interpolation=cv2.INTER_AREA)
+
+
 class CropDS(DS.ImageDataset):
+    def raw_frames(self, row):
+        path = str(row["path"])
+        if row["media"] == "video":
+            return DS._read_video_frames(self._kaggle_path(path), self.frames_per_video)
+        if row["source"] == "azslfs" or "::" in path:
+            return [DS._decode_image(DS._read_zip_member(path, self.azslfs_zip))]
+        return [DS._decode_image(self._kaggle_path(path).read_bytes())]
+
+    def crop(self, row, frames):
+        height, width = frames[0].shape[:2]
+        box = hand_box(str(row["sample_id"]), width, height) if row["source"] == "kaggle" else None
+        if box is None:
+            return frames
+        left, top, bw, bh = box
+        return [frame[top:top + bh, left:left + bw] for frame in frames]
+
     def __getitem__(self, index):
         row = self.rows.iloc[index]
-        path, sample_id, video = str(row["path"]), str(row["sample_id"]), row["media"] == "video"
-        if video:
-            frames = DS._read_video_frames(self._kaggle_path(path), self.frames_per_video)
-        elif row["source"] == "azslfs" or "::" in path:
-            frames = [DS._decode_image(DS._read_zip_member(path, self.azslfs_zip))]
+        sample_id, video = str(row["sample_id"]), row["media"] == "video"
+        cached = CACHE / "crop" / f"{sample_id}.npy" if CACHE is not None else None
+        if cached is not None and cached.is_file():
+            frames = list(np.load(cached))
         else:
-            frames = [DS._decode_image(self._kaggle_path(path).read_bytes())]
-        height, width = frames[0].shape[:2]
-        box = hand_box(sample_id, width, height) if row["source"] == "kaggle" else None
-        if box is not None:
-            left, top, bw, bh = box
-            frames = [frame[top:top + bh, left:left + bw] for frame in frames]
+            frames = self.crop(row, self.raw_frames(row))
         if self.augment:
             frames = DS._augment_rgb_clip(frames)
         x = torch.stack([DS.preprocess_rgb(frame, self.image_size) for frame in frames])
@@ -125,6 +158,62 @@ class CropDS(DS.ImageDataset):
             return {"x": x, "mask": torch.ones(len(frames), dtype=torch.bool),
                     "label": int(row["label"]), "sample_id": sample_id}
         return {"x": x[0], "label": int(row["label"]), "sample_id": sample_id}
+
+
+class FullCacheDS(DS.ImageDataset):
+    """Full frames from the cache, for evaluating the paper's full-frame ResNet18 (no augmentation)."""
+
+    def __getitem__(self, index):
+        row = self.rows.iloc[index]
+        sample_id, video = str(row["sample_id"]), row["media"] == "video"
+        cached = CACHE / "full" / f"{sample_id}.npy"
+        if not cached.is_file():
+            return super().__getitem__(index)
+        frames = list(np.load(cached))
+        if self.augment:
+            frames = DS._augment_rgb_clip(frames)
+        x = torch.stack([DS.preprocess_rgb(frame, self.image_size) for frame in frames])
+        if video:
+            return {"x": x, "mask": torch.ones(len(frames), dtype=torch.bool),
+                    "label": int(row["label"]), "sample_id": sample_id}
+        return {"x": x[0], "label": int(row["label"]), "sample_id": sample_id}
+
+
+_CACHE_DS = None
+
+
+def _cache_one(index):
+    row = _CACHE_DS.rows.iloc[index]
+    sample_id = str(row["sample_id"])
+    crop_out, full_out = CACHE / "crop" / f"{sample_id}.npy", CACHE / "full" / f"{sample_id}.npy"
+    if crop_out.is_file() and full_out.is_file():
+        return 0
+    try:
+        frames = _CACHE_DS.raw_frames(row)
+    except Exception as error:
+        print(f"cache skip {sample_id}: {error}", flush=True)
+        return 0
+    crops = [fit_side(frame, CROP_SIDE) for frame in _CACHE_DS.crop(row, frames)]
+    np.save(crop_out, np.stack(crops))
+    np.save(full_out, np.stack([fit_full(frame) for frame in frames]))
+    return 1
+
+
+def cmd_cache():
+    """Decode every train/val Kaggle sample once: hand crop (longer side <= 256) and full frame (224 fit)."""
+    global _CACHE_DS
+    import multiprocessing
+
+    for sub in ("crop", "full"):
+        (CACHE / sub).mkdir(parents=True, exist_ok=True)
+    config = load_yaml(ROOT / "configs/rgb_resnet18_kaggle.yaml")
+    for split in ("train", "val"):
+        datasets, _ = rgb_datasets(config, splits=(split,))
+        _CACHE_DS = datasets[split]
+        count = min(48, len(_CACHE_DS)) if SMOKE else len(_CACHE_DS)
+        with multiprocessing.get_context("fork").Pool(int(os.environ.get("CACHE_PROCS", 4))) as pool:
+            done = sum(pool.imap_unordered(_cache_one, range(count), chunksize=16))
+        print(f"cache {split}: {count} samples, {done} new", flush=True)
 
 
 class FeatDS(Dataset):
@@ -238,7 +327,9 @@ def make_config(exp, seed):
         config["model"] = dict(spec["model"])
     config.setdefault("train", {}).update(spec.get("train", {}))
     if spec["kind"] != "rgb":
-        config["train"]["num_workers"] = 2
+        config["train"]["num_workers"] = LM_WORKERS
+    elif RGB_WORKERS:
+        config["train"]["num_workers"] = int(RGB_WORKERS)
     if SMOKE:
         config["train"]["epochs"] = 1
     config["experiment"] = {"name": exp, "V": spec.get("V", {}), "feats": spec.get("feats")}
@@ -296,13 +387,56 @@ def train_val_eval(model_config, checkpoint, train_ds, val_ds, collate, out, rgb
         return
     model = T.build_model(model_config).to(DEVICE)
     model.load_state_dict(torch.load(checkpoint, map_location=DEVICE, weights_only=False)["model_state_dict"])
-    batch, workers = (8, 5) if rgb else (64, 2)
+    batch, workers = (8, int(RGB_WORKERS or 5)) if rgb else (64, LM_WORKERS)
     workers = int(os.environ.get("WORKERS", workers))
     result = {"note": "best checkpoint, eval mode, no augmentation, unweighted CE without label smoothing",
               "train": evaluate(model, train_ds, collate, batch, workers),
               "val": evaluate(model, val_ds, collate, batch, workers)}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2), encoding="utf-8")
+
+
+def finish_on_time(config, name, val_ds, collate, epochs_done):
+    """Write metrics.json/preds.csv from best.pt when the time budget ended training before early stopping."""
+    run_dir = RUNS / name
+    model = T.build_model(config["model"]).to(DEVICE)
+    best = torch.load(CKPT / name / "best.pt", map_location=DEVICE, weights_only=False)
+    model.load_state_dict(best["model_state_dict"])
+    for part in (val_ds, getattr(val_ds, "dataset", None)):
+        if part is not None and hasattr(part, "augment"):
+            part.augment = False
+    workers = int(config["train"].get("num_workers", 2))
+    loader = DataLoader(val_ds, batch_size=int(config["train"].get("batch_size", 8)), shuffle=False,
+                        num_workers=workers, collate_fn=collate)
+    loss, out = T._run_epoch(model, loader, nn.CrossEntropyLoss(weight=torch.ones(32, device=DEVICE)), DEVICE, collect=True)
+    metrics = T.classification_metrics(out["labels"], out["predictions"], out["probabilities"])
+    metrics.update({"loss": float(loss), "best_epoch": best["epoch"], "seed": config["seed"],
+                    "stopped_by_time_budget_after_epoch": epochs_done})
+    T._write_predictions(run_dir / "preds.csv", out)
+    T._write_json(run_dir / "metrics.json", {"val": metrics})
+
+
+def train_with_deadline(config, name, train_ds, val_ds, collate, deadline):
+    """One epoch per call (resume from latest.pt); stop cleanly before the session time limit."""
+    import time
+
+    latest = CKPT / name / "latest.pt"
+    epochs_done, per_epoch = 0, 0.0
+    if latest.is_file():
+        epochs_done = int(torch.load(latest, map_location="cpu", weights_only=False)["next_epoch"])
+    while not (RUNS / name / "metrics.json").is_file():
+        if epochs_done and time.time() + per_epoch * 1.2 > deadline:
+            print(f"time budget: stopping after epoch {epochs_done}", flush=True)
+            finish_on_time(config, name, val_ds, collate, epochs_done)
+            return
+        began = time.time()
+        T.run_training(config, run_name=name, runs_dir=RUNS, checkpoints_dir=CKPT,
+                       resume=str(latest) if latest.is_file() else None,
+                       train_dataset=train_ds, val_dataset=val_ds, collate_fn=collate,
+                       stop_after_epoch=epochs_done + 1)
+        epochs_done += 1
+        per_epoch = max(per_epoch, time.time() - began)
+        print(f"epoch {epochs_done} took {(time.time() - began) / 60:.1f} min", flush=True)
 
 
 def cmd_train(exp, seed):
@@ -317,9 +451,13 @@ def cmd_train(exp, seed):
 
             shutil.rmtree(run_dir, ignore_errors=True)
             shutil.rmtree(CKPT / name, ignore_errors=True)
-        T.run_training(config, run_name=name, runs_dir=RUNS, checkpoints_dir=CKPT,
-                       resume=str(latest) if latest.is_file() else None,
-                       train_dataset=train_ds, val_dataset=val_ds, collate_fn=collate)
+        deadline = float(os.environ.get("DEADLINE", 0))
+        if deadline:
+            train_with_deadline(config, name, train_ds, val_ds, collate, deadline)
+        else:
+            T.run_training(config, run_name=name, runs_dir=RUNS, checkpoints_dir=CKPT,
+                           resume=str(latest) if latest.is_file() else None,
+                           train_dataset=train_ds, val_dataset=val_ds, collate_fn=collate)
     train_val_eval(config["model"], CKPT / name / "best.pt", train_ds, val_ds, collate,
                    run_dir / "train_eval.json", EXPS[exp]["kind"] == "rgb")
 
@@ -351,7 +489,7 @@ def cmd_extract(tag):
         datasets, collate = rgb_datasets(config, splits=(split,))
         dataset = datasets[split]
         dataset.augment = False
-        loader = DataLoader(shrink(dataset), batch_size=16, num_workers=5, collate_fn=collate)
+        loader = DataLoader(shrink(dataset), batch_size=16, num_workers=int(RGB_WORKERS or 5), collate_fn=collate)
         rows = []
         with torch.no_grad():
             for batch in loader:
@@ -371,6 +509,8 @@ def cmd_trainval(run):
     config = load_yaml(ROOT / "runs" / run / "config.yaml")
     rgb = config["model"]["name"] not in {"landmark_gru", "static_mlp"}
     if rgb:
+        if CACHE is not None:
+            T.ImageDataset = FullCacheDS
         datasets, collate = T.build_datasets(config, splits=("train", "val"))
     else:
         datasets, collate = lm_datasets(config, int(config.get("seed", 0)))
@@ -497,6 +637,8 @@ if __name__ == "__main__":
         cmd_extract(args[0])
     elif command == "trainval":
         cmd_trainval(args[0])
+    elif command == "cache":
+        cmd_cache()
     elif command == "diag":
         cmd_diag(args[0], args[1])
     else:
