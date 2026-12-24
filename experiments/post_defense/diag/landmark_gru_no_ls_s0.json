@@ -1,0 +1,92 @@
+{
+  "run": "landmark_gru_no_ls_s0",
+  "n_val": 1896,
+  "n_static": 1522,
+  "n_dynamic": 374,
+  "static_repeat": {
+    "1": {
+      "acc": 0.9349540078843627,
+      "pred_dynamic_letter": 0.0
+    },
+    "8": {
+      "acc": 0.266754270696452,
+      "pred_dynamic_letter": 0.6563731931668857
+    },
+    "16": {
+      "acc": 0.10709592641261498,
+      "pred_dynamic_letter": 0.8672798948751642
+    },
+    "32": {
+      "acc": 0.07818659658344283,
+      "pred_dynamic_letter": 0.9126149802890933
+    },
+    "64": {
+      "acc": 0.0683311432325887,
+      "pred_dynamic_letter": 0.9283837056504599
+    }
+  },
+  "dynamic": {
+    "full": {
+      "acc": 0.946524064171123
+    },
+    "middle_frame": {
+      "acc": 0.0
+    },
+    "reversed": {
+      "acc": 0.8128342245989305
+    },
+    "shuffled": {
+      "acc": 0.9010695187165776
+    }
+  },
+  "dynamic_errors": {
+    "full": {
+      "G->D": 4,
+      "D->K": 3,
+      "\u00dc->Y": 2,
+      "Z->K": 2,
+      "\u00c7->Z": 1,
+      "\u00c7->D": 1,
+      "\u00c7->Y": 1,
+      "G->\u00dc": 1,
+      "G->K": 1,
+      "K->G": 1
+    },
+    "reversed": {
+      "K->D": 27,
+      "G->D": 10,
+      "G->Y": 4,
+      "Y->\u00d6": 3,
+      "\u00c7->Y": 2,
+      "D->K": 2,
+      "G->K": 2,
+      "K->G": 2,
+      "\u00dc->Y": 2,
+      "Y->\u00dc": 2
+    },
+    "shuffled": {
+      "K->D": 7,
+      "G->K": 4,
+      "G->D": 4,
+      "Y->G": 4,
+      "D->K": 2,
+      "K->G": 2,
+      "K->Z": 2,
+      "\u00dc->Y": 2,
+      "\u00c7->Z": 1,
+      "\u00c7->D": 1
+    }
+  },
+  "calibration": {
+    "acc": 0.9372362869198312,
+    "mean_confidence_raw": 0.917711615562439,
+    "ece_raw": 0.023140178765425727,
+    "temperature_all_val": 1.032504916191101,
+    "temperature_halves": [
+      0.9790371060371399,
+      1.0821647644042969
+    ],
+    "ece_temperature_2fold_cv": 0.025895996592970365,
+    "mean_confidence_cv": 0.9136286973953247
+  }
+}
