@@ -34,7 +34,7 @@ build evaluation splits. The scripts that only render images of people for the v
    Coarse threshold 0.4 merged with the fine components → 1,308 *signer groups* (largest 5.8 %). Splits use
    the groups.
 5. **Quality.** 85 % / 93 % of same-session pairs land in the same fine / coarse cluster before any must-link.
-   Visual audit of 100 random ids (each sample next to up to five members, 434 images): one author found 91 ids
+   Visual audit of 100 random ids (each sample next to up to five members, 434 member images): one author found 91 ids
    pure, and 416 of 434 sample–member pairs (96 %) show the same person; a separate AI pass agreed on 90 of 100.
    Held-out face pairs: only 23 % share a signer id and 52 % a signer group, so one person often spans several
    groups. **The grouped drops are lower bounds** for a truly signer-independent split.
