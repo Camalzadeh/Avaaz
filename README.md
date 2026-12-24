@@ -175,6 +175,21 @@ the paper is `report/report.pdf`.
 - AzSLD test clips (1,204 clips, 26 letters): Kaggle-trained GRU 0.106 ± 0.024, GRU with 10 % AzSLD
   0.245 ± 0.019 (`report/tables/test/cross_domain/`).
 
+### After the defense (validation only, version 2)
+
+The test split was not used again. Details: [experiments/post_defense/](experiments/post_defense/README.md) and
+[experiments/signer_cv/](experiments/signer_cv/README.md).
+
+- A ResNet18 on a MediaPipe hand crop reaches 0.952 ± 0.002 macro-F1 on the 1,896 landmark samples, level with a
+  small landmark Transformer (0.951 ± 0.003, 81k parameters); much of the old pixel-vs-skeleton gap was the hand
+  location. The landmark models still make no errors inside the motion pairs, the hand-crop ResNet18 7–11 per seed.
+- The GRU uses sequence length as a shortcut (a static image repeated 64 times is read as a dynamic letter).
+  Mixing single and repeated static frames in training removes it.
+- Signer groups were estimated from the data (scene and face embeddings, must-links). In 5-fold CV grouped by
+  these groups, every model loses at most about two points against the original grouping (Transformer 0.004,
+  hand-crop ResNet18 0.011, full-frame ResNet18 0.021); the groups are incomplete, so these are lower bounds.
+- The web demo now runs the Transformer with temperature 0.75 (ECE 0.065 → 0.013).
+
 ### Efficiency
 
 `scripts/22_benchmark.py`, single-thread CPU on the server, batch one (landmarks: 32 frames, RGB: 224×224).
@@ -200,6 +215,7 @@ Avaaz/
 │   ├── raw/          downloaded dataset (git-ignored)
 │   └── processed/    preprocessed data (git-ignored)
 ├── runs/             tracked experiment runs (configs, metrics)
+├── experiments/      post-defense experiments and signer-grouped CV (validation only)
 ├── logs/             Slurm job logs (git-ignored)
 ├── report/           IEEE paper (LaTeX source, figures, report.pdf)
 ├── presentation/     slides (presentation.pdf)

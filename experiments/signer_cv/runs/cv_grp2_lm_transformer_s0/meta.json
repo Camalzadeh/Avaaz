@@ -1,0 +1,10 @@
+{
+  "commit": null,
+  "seed": 0,
+  "started_at": "2026-12-23T17:43:21+00:00",
+  "ended_at": "2026-12-23T18:08:43+00:00",
+  "host": "240923911eb8",
+  "device": "cuda",
+  "gpu": "Tesla T4",
+  "best_epoch": 28
+}

@@ -1,0 +1,29 @@
+seed: 0
+data:
+  source: kaggle
+  manifest: data/processed/manifest.csv
+  split_file: data/splits/cv/grp2.csv
+  landmarks_dir: data/landmarks/kaggle
+  report: data/processed/landmark_report.csv
+  max_frames: 64
+  noise_std: 0.01
+  rotation_degrees: 10
+  speed_range:
+  - 0.8
+  - 1.25
+model:
+  name: lm_transformer
+  input_size: 126
+train:
+  optimizer: Adam
+  learning_rate: 0.0005
+  batch_size: 32
+  epochs: 60
+  weight_decay: 0.0001
+  label_smoothing: 0.1
+  early_stopping_patience: 12
+  num_workers: 1
+experiment:
+  name: lm_transformer
+  V: {}
+  feats: null

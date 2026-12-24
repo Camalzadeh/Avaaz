@@ -1,0 +1,15 @@
+{
+  "note": "best checkpoint, eval mode, no augmentation, unweighted CE without label smoothing",
+  "train": {
+    "n": 8652,
+    "ce": 0.32293503518959904,
+    "acc": 0.9484512251502543,
+    "macro_f1": 0.9495511953673916
+  },
+  "val": {
+    "n": 2185,
+    "ce": 0.45795582699284676,
+    "acc": 0.917162471395881,
+    "macro_f1": 0.9164821558187073
+  }
+}
