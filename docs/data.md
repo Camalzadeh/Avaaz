@@ -198,7 +198,9 @@ Report: `data/processed/landmark_report.csv`
 | `keep` | bool |
 | `reason` | str, empty when kept (`no_hand`, `too_few_frames`, …) |
 
-Cleaning rule for videos: frames with confidence < 0.5 count as missing and are linearly interpolated.
+Cleaning rule for videos: the hand landmarker keeps a hand only above its 0.5 detection and presence
+thresholds (set explicitly in `make_landmarker`). Frames whose handedness confidence is below 0.5 also count
+as missing. Every gap between two trusted frames is linearly interpolated, whatever its length.
 A sample is dropped when fewer than 20 % of its frames have a hand. Images without a hand are dropped.
 
 ## Model input
@@ -220,7 +222,7 @@ A model is an `nn.Module` with `forward(x, mask=None)` that returns logits `(B, 
 |---|---|
 | `config.yaml` | the full resolved config |
 | `meta.json` | git commit, seed, start and end time, host, GPU |
-| `train_log.csv` | `epoch, train_loss, val_loss, val_acc, val_macro_f1, lr` |
+| `train_log.csv` | `epoch, train_loss, train_acc, val_loss, val_acc, val_macro_f1, lr` (`train_acc` is measured on the augmented training batches in train mode) |
 | `preds.csv` | `sample_id, split, label, pred, prob_00 … prob_31` for val (and test once, on 15 Dec) |
 | `metrics.json` | `accuracy, macro_f1, classes_evaluated, top5_accuracy, by_kind, per_class{letter: {f1, support}}, pairs{…}, ece` per evaluated split |
 
